@@ -1,0 +1,8 @@
+node_modules/
+main.js
+.build/
+coverage/
+*.log
+.DS_Store
+__pycache__/
+.vitest/

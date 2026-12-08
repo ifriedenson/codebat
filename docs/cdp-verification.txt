@@ -1,0 +1,65 @@
+[0.1s] viewport: 1440x900
+[0.1s] waiting for the Obsidian workspace
+[0.1s] ok: workspace ready
+[0.1s] ok: vault open
+[0.1s] vault files: hello.py, notes/scratch.md
+[0.1s] ok: codebat plugin loaded
+[0.1s] loaded plugins: codebat
+[0.1s] opening the CodeBat pane from its command
+[0.1s] ok: CodeBat pane visible
+[0.1s] screenshot written to docs/codebat-pane-empty.png
+[0.1s] answering any draft prompt left by an earlier attempt
+[1.7s] asking for the runtime setup
+[1.8s] ok: consent dialog
+[1.8s] consent dialog: Set up Python for CodeBat CodeBat runs real Python locally with Pyodide (WebAssembly). To do that it needs 71.5 MB of runtime files download once from https://cdn.jsdelivr.net/pyodide/v0.26.4/full/. That is the only network request CodeBat 
+[1.8s] screenshot written to docs/codebat-consent.png
+[1.8s] accepted the download, waiting for Python
+[7.1s] ok: runtime ready
+[7.1s] runtime status: 3.12.1 · Pyodide 0.26.4
+[7.1s] opening hello.py from the vault tree
+[7.1s] ok: Monaco mounted
+[7.3s] screenshot written to docs/codebat-pane-open.png
+[7.3s] typing a Python script into Monaco
+[7.7s] editor viewport (last lines, Monaco virtualises the rest): "t.figure()\nplt.plot([1, 2, 3], [1, 4, 9])\nplt.title('codebat figure')\nfloat(np.sqrt(16.0))"
+[7.7s] Monaco received the typed script
+[7.7s] pressing Run
+[12.0s] ok: run finished
+[12.0s] ---- output ----
+[12.0s]   ▶ hello.py
+[12.0s]   <codebat>:2: DeprecationWarning: 
+[12.0s]   Pyarrow will become a required dependency of pandas in the next major release of pandas (pandas 3.0),
+[12.0s]   (to allow more performant data types, such as the Arrow string type, and better interoperability with other libraries)
+[12.0s]   but was not found to be installed on your system.
+[12.0s]   If this would cause problems for you,
+[12.0s]   please provide us feedback at https://github.com/pandas-dev/pandas/issues/54466
+[12.0s]           
+[12.0s]   hello from codebat
+[12.0s]   pandas total 6
+[12.0s]   → 4.0
+[12.0s]   Done in 4.28 s
+[12.0s] ----------------
+[12.1s] screenshot written to docs/codebat-pane-run.png
+[12.1s] matplotlib figures rendered: 1
+[12.1s] running code that raises, to check the traceback
+[12.7s] ok: traceback shown
+[12.7s] traceback line: ZeroDivisionError: division by zero (line 2)
+[12.7s] jump-to-line control: line 2
+[12.8s] screenshot written to docs/codebat-pane-error.png
+[12.8s] testing Stop on a runaway loop
+[13.4s] ok: runaway loop started
+[14.9s] ok: run stopped
+[14.9s] after Stop: Stopped. | Stopped.
+[14.9s] proving the interpreter comes back after Stop
+[20.3s] ok: interpreter restarted and ran
+[20.3s] Python restarted after Stop and executed code
+[20.3s] typing the final script and saving to the vault
+[20.9s] vault file now contains: "import numpy as np\nprint('saved by codebat', float(np.arange(4).sum()))"
+[20.9s] Save and Run are proven against the real vault file.
+[20.9s] opening CodeBat as a full tab
+[21.0s] ok: a second CodeBat pane in a tab
+[21.0s] ok: Monaco in the tab
+[21.2s] screenshot written to docs/codebat-tab.png
+[21.2s] the full-tab layout rendered with the same editor
+[21.2s] switching Obsidian to the dark theme
+[22.0s] screenshot written to docs/codebat-tab-dark.png
+[22.0s] the dark theme rendered with colours read from Obsidian's variables

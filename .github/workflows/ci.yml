@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Check build output
+        run: |
+          test -s main.js
+          test -s manifest.json
+          test -s styles.css
+          node -e 'const m = require("./manifest.json"); if (!m.id || !m.version) process.exit(1); console.log(`built ${m.id} ${m.version}`)'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: codebat-main-js
+          path: main.js
+          retention-days: 7
