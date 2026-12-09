@@ -4,6 +4,7 @@ import {
 	Modal,
 	Notice,
 	Platform,
+	Setting,
 	TFile,
 	WorkspaceLeaf,
 	setIcon,
@@ -38,10 +39,7 @@ function element<K extends keyof HTMLElementTagNameMap>(
 	className?: string,
 	parent?: HTMLElement,
 ): HTMLElementTagNameMap[K] {
-	const el = document.createElement(tag);
-	if (className) el.className = className;
-	if (parent) parent.appendChild(el);
-	return el;
+	return (parent ?? document.body).createEl(tag, className ? { cls: className } : undefined);
 }
 
 class ChoiceModal extends Modal {
@@ -64,7 +62,7 @@ class ChoiceModal extends Modal {
 	onOpen(): void {
 		const { contentEl } = this;
 		contentEl.addClass("codebat-modal");
-		contentEl.createEl("h2", { text: this.config.title });
+		new Setting(contentEl).setName(this.config.title).setHeading();
 		if (this.config.body) contentEl.createEl("p", { text: this.config.body });
 
 		const buttons = contentEl.createDiv({ cls: "codebat-modal-buttons" });
@@ -117,7 +115,7 @@ class NewFileModal extends Modal {
 	onOpen(): void {
 		const { contentEl } = this;
 		contentEl.addClass("codebat-modal");
-		contentEl.createEl("h2", { text: "New file" });
+		new Setting(contentEl).setName("New file").setHeading();
 		contentEl.createEl("p", {
 			text: "It is created in the vault, next to your notes. Folders are created as needed.",
 		});
@@ -417,7 +415,7 @@ export class CodeBatView extends ItemView {
 			const startWidth = sidebar.getBoundingClientRect().width;
 			const move = (moveEvent: PointerEvent) => {
 				const next = Math.min(460, Math.max(140, startWidth + moveEvent.clientX - startX));
-				sidebar.style.width = `${next}px`;
+				sidebar.setCssProps({ width: `${next}px` });
 			};
 			this.trackPointer(move);
 		});
@@ -433,7 +431,7 @@ export class CodeBatView extends ItemView {
 					window.innerHeight * 0.75,
 					Math.max(100, startHeight - (moveEvent.clientY - startY)),
 				);
-				this.outputEl.style.height = `${next}px`;
+				this.outputEl.setCssProps({ height: `${next}px` });
 			};
 			this.trackPointer(move);
 		});
@@ -679,7 +677,7 @@ export class CodeBatView extends ItemView {
 		const walk = (nodes: TreeNode[], depth: number): void => {
 			for (const node of nodes) {
 				const row = element("div", "codebat-tree-row", this.treeEl);
-				row.style.paddingLeft = `${8 + depth * 12}px`;
+				row.setCssProps({ "padding-left": `${8 + depth * 12}px` });
 
 				if (node.kind === "folder") {
 					row.addClass("is-folder");
@@ -878,7 +876,7 @@ export class CodeBatView extends ItemView {
 	private showProgress(visible: boolean): void {
 		this.progressEl.classList.toggle("is-hidden", !visible);
 		if (!visible) {
-			this.progressBar.style.width = "0%";
+			this.progressBar.setCssProps({ width: "0%" });
 			this.progressLabel.setText("");
 		}
 	}
@@ -888,7 +886,7 @@ export class CodeBatView extends ItemView {
 			update.totalBytes > 0
 				? Math.min(100, Math.round((update.receivedBytes / update.totalBytes) * 100))
 				: null;
-		this.progressBar.style.width = `${percent ?? 4}%`;
+		this.progressBar.setCssProps({ width: `${percent ?? 4}%` });
 		const pieces = [update.message];
 		if (update.fileCount > 0) pieces.push(`${update.fileIndex + 1}/${update.fileCount}`);
 		pieces.push(percent !== null ? `${percent}%` : formatProgress(update.receivedBytes, 0));

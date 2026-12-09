@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 # One release at a time: the branch run creates the tag, which starts the tag
 # run. Serialising them stops two jobs from creating the same release.
@@ -52,9 +54,6 @@ jobs:
       - name: Typecheck, test and build
         run: npm run verify
 
-      - name: Write checksums
-        run: sha256sum main.js manifest.json styles.css > SHA256SUMS && cat SHA256SUMS
-
       - name: Create the tag on this commit if it is missing
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,6 +69,15 @@ jobs:
             echo "created tag $TAG on $GITHUB_SHA"
           fi
 
+      # A public repository may publish a build provenance attestation, which
+      # records the commit and workflow that produced these two files.
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@v1
+        with:
+          subject-path: |
+            main.js
+            styles.css
+
       # The release body is assembled as JSON with jq, so no shell quoting can
       # mangle it: the API receives exactly the tag, name and body below.
       - name: Create the release
@@ -83,14 +91,16 @@ jobs:
             jq -n \
               --arg tag "$TAG" \
               --arg name "CodeBat $TAG" \
-              --arg body "CodeBat $TAG. See CHANGELOG.md for what changed. Assets: main.js, manifest.json, styles.css and SHA256SUMS." \
+              --arg body "CodeBat $TAG. See CHANGELOG.md for what changed. Assets: main.js, manifest.json and styles.css." \
               '{tag_name: $tag, name: $name, body: $body, draft: false, prerelease: false}' \
               > release.json
             gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input release.json
           fi
 
+      # Exactly the three files an Obsidian plugin install needs. Extra files
+      # are reported as unsupported by the plugin scanner.
       - name: Upload the plugin assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.version }}
-        run: gh release upload "$TAG" main.js manifest.json styles.css SHA256SUMS --clobber
+        run: gh release upload "$TAG" main.js manifest.json styles.css --clobber

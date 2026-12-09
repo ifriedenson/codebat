@@ -1,4 +1,4 @@
-import { App, Modal } from "obsidian";
+import { App, Modal, Setting } from "obsidian";
 import { DEFAULT_PACKAGES } from "../constants";
 import { formatBytes } from "../core/output";
 import type { RuntimeAssets, RuntimeEstimate } from "../runtime/runtimeAssets";
@@ -19,7 +19,7 @@ class ConsentModal extends Modal {
 	onOpen(): void {
 		const { contentEl } = this;
 		contentEl.addClass("codebat-modal");
-		contentEl.createEl("h2", { text: "Set up Python for CodeBat" });
+		new Setting(contentEl).setName("Set up Python for CodeBat").setHeading();
 
 		const bytes = formatBytes(this.estimate.totalBytes);
 		const size = this.estimate.exact ? bytes : `about ${bytes}`;

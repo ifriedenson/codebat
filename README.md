@@ -4,13 +4,13 @@ A code editor and a real Python runtime inside [Obsidian](https://obsidian.md): 
 
 No server, no `pip install`, no account, no telemetry. After a one-time, consent-gated runtime download, CodeBat works offline.
 
-**Status: 0.2.0, desktop only.** The behaviour below was exercised in a real Obsidian window over the Chrome DevTools Protocol, not just unit-tested. The transcript is in [docs/cdp-verification.txt](docs/cdp-verification.txt) and the screenshots in [docs/](docs/).
+**Status: 0.2.1, desktop only.** The behaviour below was exercised in a real Obsidian window over the Chrome DevTools Protocol for 0.2.0, not just unit-tested; that transcript is in [docs/cdp-verification.txt](docs/cdp-verification.txt) and the screenshots in [docs/](docs/). 0.2.1 changes how the runtime is started, so its Python path was checked again in Chromium with Pyodide 0.26.4 — see the CHANGELOG for exactly what was and was not re-run.
 
 ## What it does
 
 **Editor**
 
-- Ribbon button, *CodeBat: Open CodeBat pane* (right sidebar) and *CodeBat: Open CodeBat in a new tab* (full width).
+- Ribbon button, *CodeBat: Open the code pane* (right sidebar) and *CodeBat: Open in a new tab* (full width).
 - Monaco 0.52 is bundled into `main.js`; nothing is loaded from a CDN at runtime. Python syntax highlighting; colours are resolved from Obsidian's own CSS variables, so the editor follows the active light or dark theme.
 - Vault file tree containing only text and code files (about 70 extensions, plus `Makefile`, `Dockerfile`, `Procfile`), with a filter box and collapsible folders. Dot-folders and `node_modules` never appear.
 - Open, edit and save back to the same path; new files; an unsaved dot on the tab; drafts are kept when Obsidian closes and offered back on the next open; closing or switching files with unsaved changes asks first.
@@ -38,7 +38,7 @@ No server, no `pip install`, no account, no telemetry. After a one-time, consent
 - On mobile the pane says it is desktop-only and runs nothing, downloads nothing and writes nothing.
 - If the runtime fails to load, the pane shows the failure and a retry instead of a half-working editor.
 
-## Install (manual, 0.2.0)
+## Install (manual, 0.2.1)
 
 CodeBat is not in the community catalogue yet.
 

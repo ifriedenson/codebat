@@ -42,13 +42,13 @@ export default class CodeBatPlugin extends Plugin {
 
 		this.addCommand({
 			id: "open-pane",
-			name: "Open CodeBat pane",
+			name: "Open the code pane",
 			callback: () => void this.activateView(),
 		});
 
 		this.addCommand({
 			id: "open-tab",
-			name: "Open CodeBat in a new tab",
+			name: "Open in a new tab",
 			callback: () => void this.activateView("tab"),
 		});
 
@@ -89,7 +89,7 @@ export default class CodeBatPlugin extends Plugin {
 		}
 		void this.savePluginData();
 		this.runtime?.dispose();
-		this.app.workspace.detachLeavesOfType(VIEW_TYPE);
+		// The leaf stays where the user put it; removing it would close their pane.
 	}
 
 	async activateView(mode: "sidebar" | "tab" = "sidebar"): Promise<CodeBatView | null> {
@@ -106,7 +106,7 @@ export default class CodeBatPlugin extends Plugin {
 			await leaf.setViewState({ type: VIEW_TYPE, active: true });
 		}
 
-		if (leaf) this.app.workspace.revealLeaf(leaf);
+		if (leaf) void this.app.workspace.revealLeaf(leaf);
 		return leaf?.view instanceof CodeBatView ? leaf.view : null;
 	}
 

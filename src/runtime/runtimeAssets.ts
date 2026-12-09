@@ -1,4 +1,10 @@
-import { normalizePath, requestUrl, type App, type PluginManifest } from "obsidian";
+import {
+	normalizePath,
+	requestUrl,
+	type App,
+	type PluginManifest,
+	type RequestUrlResponse,
+} from "obsidian";
 import {
 	DEFAULT_PACKAGES,
 	PLUGIN_RUNTIME_FOLDER,
@@ -73,22 +79,12 @@ function withTimeout<T>(promise: Promise<T>, milliseconds: number, message: stri
 				window.clearTimeout(timer);
 				resolve(value);
 			},
-			(error) => {
+			(error: unknown) => {
 				window.clearTimeout(timer);
-				reject(error);
+				reject(error instanceof Error ? error : new Error(String(error)));
 			},
 		);
 	});
-}
-
-function concatenate(chunks: Uint8Array[], total: number): ArrayBuffer {
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const chunk of chunks) {
-		out.set(chunk, offset);
-		offset += chunk.byteLength;
-	}
-	return out.buffer;
 }
 
 export class RuntimeAssets {
@@ -173,68 +169,42 @@ export class RuntimeAssets {
 	}
 
 	/**
-	 * Prefer a streaming fetch (it gives a real progress bar) and fall back to
-	 * Obsidian's requestUrl, which bypasses CORS when the CSP forbids it.
+	 * Obsidian's requestUrl, not fetch: it works in the app even where the page
+	 * CSP blocks fetch to another origin. It cannot stream, so the callback
+	 * reports the size once the file is complete.
 	 */
 	private async download(
 		url: string,
 		onProgress: (received: number, total: number) => void,
 	): Promise<ArrayBuffer> {
+		let response: RequestUrlResponse;
 		try {
-			const response = await withTimeout(
-				fetch(url, { cache: "no-store" }),
-				60_000,
-				`Timed out connecting to ${url}.`,
+			response = await withTimeout(
+				requestUrl({ url, method: "GET", throw: false }),
+				180_000,
+				`Timed out downloading ${url}.`,
 			);
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			if (!response.body) {
-				const buffer = await response.arrayBuffer();
-				onProgress(buffer.byteLength, buffer.byteLength);
-				return buffer;
-			}
-			const totalHeader = Number(response.headers.get("content-length") ?? 0);
-			const reader = response.body.getReader();
-			const chunks: Uint8Array[] = [];
-			let received = 0;
-			for (;;) {
-				const { done, value } = await reader.read();
-				if (done) break;
-				if (value) {
-					chunks.push(value);
-					received += value.byteLength;
-					onProgress(received, totalHeader);
-				}
-			}
-			return concatenate(chunks, received);
 		} catch (error) {
-			try {
-				const response = await withTimeout(
-					requestUrl({ url, method: "GET", throw: false }),
-					180_000,
-					`Timed out downloading ${url}.`,
-				);
-				if (response.status >= 400) {
-					throw new Error(`HTTP ${response.status}`);
-				}
-				onProgress(response.arrayBuffer.byteLength, response.arrayBuffer.byteLength);
-				return response.arrayBuffer;
-			} catch (fallbackError) {
-				const detail = fallbackError instanceof Error ? fallbackError.message : String(fallbackError);
-				const first = error instanceof Error ? error.message : String(error);
-				throw new Error(`Could not download ${url} (${first}; ${detail}).`);
-			}
+			const detail = error instanceof Error ? error.message : String(error);
+			throw new Error(`Could not download ${url} (${detail}).`);
 		}
+		if (response.status >= 400) {
+			throw new Error(`Could not download ${url} (HTTP ${response.status}).`);
+		}
+		const bytes = response.arrayBuffer;
+		onProgress(bytes.byteLength, bytes.byteLength);
+		return bytes;
 	}
 
 	private async remoteSize(url: string): Promise<number | null> {
 		try {
 			const response = await withTimeout(
-				fetch(url, { method: "HEAD" }),
+				requestUrl({ url, method: "HEAD", throw: false }),
 				15_000,
 				`Timed out checking ${url}.`,
 			);
-			if (!response.ok) return null;
-			const length = Number(response.headers.get("content-length") ?? 0);
+			if (response.status >= 400) return null;
+			const length = Number(response.headers["content-length"] ?? 0);
 			return Number.isFinite(length) && length > 0 ? length : null;
 		} catch {
 			return null;

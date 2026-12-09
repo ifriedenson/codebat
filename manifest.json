@@ -1,9 +1,9 @@
 {
   "id": "codebat",
   "name": "CodeBat",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minAppVersion": "1.5.0",
-  "description": "A code editor and a real Python runtime inside Obsidian: Monaco beside your notes, Pyodide in WebAssembly, no server and no install.",
+  "description": "A code pane with the Monaco editor and local Python: Pyodide in WebAssembly, no server and no install.",
   "author": "Isaac",
   "isDesktopOnly": true
 }

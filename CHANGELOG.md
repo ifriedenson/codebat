@@ -2,6 +2,27 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.2.1 — 2026-12-09
+
+Fixes for the plugin scanner, and a runtime start that uses no `eval`.
+
+### Changed
+
+- `manifest.json` description no longer contains the word "Obsidian": it now reads "A code pane with the Monaco editor and local Python: Pyodide in WebAssembly, no server and no install."
+- The Pyodide loader and `pyodide.asm.js` are now started with `importScripts` from blob URLs built from the runtime files. The plugin contains no `eval` and no `new Function`.
+- User code is passed as an argument to a Python function that is fetched once from `pyodide.globals`. The last expression becomes an assignment through `ast`, so one `exec` runs the cell and its repr is read back.
+- Runtime downloads use Obsidian's `requestUrl` instead of `fetch`, so they work where `fetch` is blocked.
+- Headings in settings and in the dialogs use `Setting.setName(...).setHeading()` instead of raw `h2`/`h3` elements.
+- Inline styles are replaced by a CSS class and `setCssProps`; the removed `!important` rule is now a more specific selector.
+- The pane leaf is left where the user put it on unload, and the command names no longer repeat the plugin name.
+- A release now uploads exactly `main.js`, `manifest.json` and `styles.css`, and the workflow publishes a build provenance attestation for `main.js` and `styles.css`.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 52 unit tests, production build.
+- The Python runner was checked with CPython 3.12 on seven snippets; the results match 0.2.0 (the `print` case returns `None`, which the pane hides by design).
+- The new worker path ran Pyodide 0.26.4 / Python 3.12.1 in Chromium: `add(2, 3)` → `5`, and a numpy call → `6`, with the wheel served from memory. The headless Obsidian rig was not available in this session, so the in-app CDP run was not repeated for 0.2.1.
+
 ## 0.2.0 — 2026-12-08
 
 First working release: the editor, the runtime and the file workflow are all in place.

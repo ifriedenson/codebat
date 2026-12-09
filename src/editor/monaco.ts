@@ -71,7 +71,7 @@ function createEditorWorker(): Worker {
 function installEnvironment(): void {
 	if (environmentInstalled) return;
 	environmentInstalled = true;
-	(self as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
+	window.MonacoEnvironment = {
 		getWorker: (): Worker => createEditorWorker(),
 	};
 }
@@ -134,11 +134,8 @@ let colorProbe: HTMLElement | null = null;
 
 function probeElement(): HTMLElement {
 	if (!colorProbe) {
-		colorProbe = document.createElement("span");
-		colorProbe.style.position = "absolute";
-		colorProbe.style.opacity = "0";
-		colorProbe.style.pointerEvents = "none";
-		document.body.appendChild(colorProbe);
+		// The class holds layout only; the colour is the one value we must set.
+		colorProbe = document.body.createSpan({ cls: "codebat-color-probe" });
 	}
 	return colorProbe;
 }
@@ -162,8 +159,8 @@ function toHexColor(value: string): string | null {
 	}
 
 	const probe = probeElement();
-	probe.style.color = "";
-	probe.style.color = trimmed;
+	probe.setCssProps({ color: "" });
+	probe.setCssProps({ color: trimmed });
 	if (!probe.style.color) return null;
 
 	const computed = getComputedStyle(probe).color;
@@ -213,9 +210,9 @@ export function applyCodeBatTheme(): void {
 	const red = resolveColor("--color-red", dark ? "#fb4934" : "#c53030");
 	const blue = resolveColor("--color-blue", dark ? "#83a598" : "#2b6cb0");
 
-	const definition = {
-		base: (dark ? "vs-dark" : "vs") as "vs-dark" | "vs",
-		inherit: true as const,
+	const definition: monaco.editor.IStandaloneThemeData = {
+		base: dark ? "vs-dark" : "vs",
+		inherit: true,
 		rules: [
 			{ token: "comment", foreground: muted.slice(1), fontStyle: "italic" },
 			{ token: "keyword", foreground: accent.slice(1) },

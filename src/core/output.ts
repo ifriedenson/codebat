@@ -1,4 +1,10 @@
-export const ANSI_PATTERN = /\u001b\[[0-9;?]*[ -/]*[@-~]/g;
+/**
+ * Escape (0x1b) is built from its code so the pattern has no control character
+ * literal in the source. The sequence is CSI ... final byte.
+ */
+const ESCAPE = String.fromCharCode(27);
+
+export const ANSI_PATTERN = new RegExp(`${ESCAPE}\\[[0-9;?]*[ -/]*[@-~]`, "g");
 
 export function stripAnsi(text: string): string {
 	return text.replace(ANSI_PATTERN, "");

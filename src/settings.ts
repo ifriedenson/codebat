@@ -14,9 +14,8 @@ export class CodeBatSettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
-		containerEl.createEl("h2", { text: "CodeBat" });
 
-		containerEl.createEl("h3", { text: "Python" });
+		new Setting(containerEl).setName("Python").setHeading();
 
 		const status = containerEl.createDiv({ cls: "codebat-settings-status" });
 		status.setText("Checking the runtime…");
@@ -98,7 +97,7 @@ export class CodeBatSettingTab extends PluginSettingTab {
 					}),
 			);
 
-		containerEl.createEl("h3", { text: "Editor" });
+		new Setting(containerEl).setName("Editor").setHeading();
 
 		new Setting(containerEl).setName("Font size").addSlider((slider) =>
 			slider

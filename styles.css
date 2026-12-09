@@ -318,9 +318,18 @@
 	background: var(--background-secondary);
 }
 
-.codebat-output.is-collapsed {
-	height: 32px !important;
+.codebat-view .codebat-output.is-collapsed {
+	height: 32px;
 	min-height: 32px;
+}
+
+/* Off-screen element used to turn a theme colour into sRGB hex. */
+.codebat-color-probe {
+	position: absolute;
+	top: 0;
+	left: -9999px;
+	opacity: 0;
+	pointer-events: none;
 }
 
 .codebat-output.is-collapsed .codebat-output-scroll,
