@@ -1,13 +1,17 @@
 import { Notice, Plugin, WorkspaceLeaf } from "obsidian";
-import { DEFAULT_SETTINGS, VIEW_TYPE, type CodeBatSettings } from "./constants";
+import { BASE_PACKAGES, DEFAULT_SETTINGS, VIEW_TYPE, type CodeBatSettings } from "./constants";
+import { DEFAULT_IDE_STATE, normalizeIdeState, type IdeState } from "./ide/state";
 import { PythonRuntime } from "./runtime/PythonRuntime";
 import { CodeBatSettingTab } from "./settings";
 import { CodeBatView } from "./view/CodeBatView";
+import { registerEditorFeatures } from "./editor/features";
+import { openCannotDialog, openShortcutsDialog } from "./view/dialogs";
 
 export interface CodeBatData {
 	settings: CodeBatSettings;
 	drafts: Record<string, string>;
 	lastPath: string | null;
+	ide: IdeState;
 }
 
 export default class CodeBatPlugin extends Plugin {
@@ -15,6 +19,7 @@ export default class CodeBatPlugin extends Plugin {
 		settings: { ...DEFAULT_SETTINGS },
 		drafts: {},
 		lastPath: null,
+		ide: { ...DEFAULT_IDE_STATE, savedPackages: [...BASE_PACKAGES] },
 	};
 
 	runtime!: PythonRuntime;
@@ -25,8 +30,21 @@ export default class CodeBatPlugin extends Plugin {
 		return this.data.settings;
 	}
 
+	get ide(): IdeState {
+		return this.data.ide;
+	}
+
 	async onload(): Promise<void> {
 		await this.loadPluginData();
+		registerEditorFeatures();
+
+		// Monaco reports a cancelled token as a rejected promise when an editor
+		// switches models. It is control flow, not a failure, and Obsidian would
+		// otherwise print it as an uncaught error in the console.
+		this.registerDomEvent(window, "unhandledrejection", (event) => {
+			const reason = (event as PromiseRejectionEvent).reason as { name?: string } | undefined;
+			if (reason?.name === "Canceled") event.preventDefault();
+		});
 
 		this.runtime = new PythonRuntime({
 			app: this.app,
@@ -56,6 +74,48 @@ export default class CodeBatPlugin extends Plugin {
 			id: "install-runtime",
 			name: "Set up the Python runtime",
 			callback: () => void this.installRuntime(),
+		});
+
+		this.addCommand({
+			id: "search-vault",
+			name: "Search the vault",
+			callback: () => void this.withActiveView((view) => view.openSearch()),
+		});
+
+		this.addCommand({
+			id: "run-file",
+			name: "Run the current file",
+			callback: () => void this.withActiveView((view) => view.runCurrent("file")),
+		});
+
+		this.addCommand({
+			id: "run-cell",
+			name: "Run the cell at the cursor",
+			callback: () => void this.withActiveView((view) => view.runCurrent("cell")),
+		});
+
+		this.addCommand({
+			id: "debug-file",
+			name: "Debug the current file",
+			callback: () => void this.withActiveView((view) => view.debugCurrent()),
+		});
+
+		this.addCommand({
+			id: "format-file",
+			name: "Format with Black",
+			callback: () => void this.withActiveView((view) => view.formatCurrent()),
+		});
+
+		this.addCommand({
+			id: "shortcuts",
+			name: "Show keyboard shortcuts",
+			callback: () => void this.withActiveView((view) => view.showShortcuts()),
+		});
+
+		this.addCommand({
+			id: "cannot-run",
+			name: "What CodeBat cannot do",
+			callback: () => void this.withActiveView((view) => view.showCannot()),
 		});
 
 		this.addCommand({
@@ -90,6 +150,11 @@ export default class CodeBatPlugin extends Plugin {
 		void this.savePluginData();
 		this.runtime?.dispose();
 		// The leaf stays where the user put it; removing it would close their pane.
+	}
+
+	private async withActiveView(run: (view: CodeBatView) => void): Promise<void> {
+		const view = await this.activateView();
+		if (view) run(view);
 	}
 
 	async activateView(mode: "sidebar" | "tab" = "sidebar"): Promise<CodeBatView | null> {
@@ -149,6 +214,11 @@ export default class CodeBatPlugin extends Plugin {
 		this.queueSave();
 	}
 
+	saveIde(): void {
+		this.data.ide = normalizeIdeState(this.data.ide);
+		this.queueSave();
+	}
+
 	async saveSettings(): Promise<void> {
 		await this.savePluginData();
 	}
@@ -167,10 +237,25 @@ export default class CodeBatPlugin extends Plugin {
 			settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
 			drafts: { ...(raw?.drafts ?? {}) },
 			lastPath: typeof raw?.lastPath === "string" ? raw.lastPath : null,
+			ide: normalizeIdeState(raw?.ide),
 		};
+		if (this.data.ide.savedPackages.length === 0) {
+			this.data.ide.savedPackages = [...BASE_PACKAGES];
+		}
 	}
 
 	async savePluginData(): Promise<void> {
 		await this.saveData(this.data);
+	}
+
+	showCannotDialog(): void {
+		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
+		if (leaf?.view instanceof CodeBatView) openCannotDialog(leaf.view.ideContext());
+		else new Notice("Open the CodeBat pane first.");
+	}
+
+	showShortcutsDialog(): void {
+		const leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
+		if (leaf?.view instanceof CodeBatView) openShortcutsDialog(leaf.view.ideContext());
 	}
 }

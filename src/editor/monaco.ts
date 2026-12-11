@@ -276,6 +276,7 @@ export function createCodeBatEditor(
 		lineHeight: Math.round(preferences.fontSize * 1.55),
 		fontLigatures: false,
 		lineNumbers: "on",
+		glyphMargin: true,
 		wordWrap: preferences.wordWrap ? "on" : "off",
 		tabSize: preferences.tabSize,
 		insertSpaces: true,
@@ -302,6 +303,10 @@ export function createCodeBatEditor(
 			useShadows: false,
 		},
 	});
+
+	// Breadcrumbs are in the editor options but not in the standalone
+	// construction typings of this Monaco version.
+	editor.updateOptions({ breadcrumbs: { enabled: true } } as unknown as monaco.editor.IEditorOptions);
 
 	return editor;
 }

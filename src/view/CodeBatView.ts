@@ -3,7 +3,6 @@ import {
 	Menu,
 	Modal,
 	Notice,
-	Platform,
 	Setting,
 	TFile,
 	WorkspaceLeaf,
@@ -11,9 +10,9 @@ import {
 	type App,
 } from "obsidian";
 import { MAX_OUTPUT_CHARS, VIEW_TYPE } from "../constants";
-import { formatBytes, formatDuration, formatResult, describeRuntime, formatProgress } from "../core/output";
+import { formatBytes, describeRuntime, formatProgress } from "../core/output";
 import { basenameOf, isTextLikePath, languageIdForPath, normalizeVaultPath, validateNewFilePath } from "../core/paths";
-import { planRun, type RunStep } from "../core/runPlan";
+
 import { EditorSession } from "../core/session";
 import {
 	parseTraceback,
@@ -33,6 +32,17 @@ import type CodeBatPlugin from "../main";
 import type { ProgressUpdate } from "../runtime/runtimeAssets";
 import type { RuntimeSnapshot } from "../runtime/PythonRuntime";
 import { confirmRuntimeInstall } from "./RuntimeConsentModal";
+import { IdeController } from "./IdeController";
+import type { IdeContext } from "./context";
+import { bindModel } from "../editor/features";
+import {
+	isNotebookPath,
+	notebookToScript,
+	parseNotebook,
+	scriptToNotebook,
+	type NotebookOutput,
+} from "../ide/notebook";
+import { splitCells } from "../core/cells";
 
 function element<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
@@ -172,16 +182,27 @@ function askNewFileName(app: App, startName: string): Promise<string | null> {
 export class CodeBatView extends ItemView {
 	navigation = false;
 
-	private plugin: CodeBatPlugin;
-	private session = new EditorSession();
+	readonly plugin: CodeBatPlugin;
+	readonly session = new EditorSession();
 	private editor: monaco.editor.IStandaloneCodeEditor | null = null;
+	private secondEditor: monaco.editor.IStandaloneCodeEditor | null = null;
 	private models = new Map<string, monaco.editor.ITextModel>();
 	private changeSubscription: monaco.IDisposable | null = null;
 	private unsubscribeRuntime: (() => void) | null = null;
+	private ide: IdeController | null = null;
+	private toolStrip!: HTMLElement;
+	private toolContent!: HTMLElement;
+	private bottomStrip!: HTMLElement;
+	private bottomContent!: HTMLElement;
+	private secondHost!: HTMLElement;
+	private breakpointDecorations: string[] = [];
+	private cellDecorations: string[] = [];
+	private notebookOutputs = new Map<number, NotebookOutput>();
+	private readyHandled = false;
+	private splitEnabled = false;
 
 	private treeQuery = "";
 	private collapsed = new Set<string>();
-	private running = false;
 	private runtimeInstalled = false;
 	private runtimeBusy = false;
 	private lastErrorLine: number | null = null;
@@ -195,7 +216,6 @@ export class CodeBatView extends ItemView {
 	private runtimeStatusEl!: HTMLElement;
 	private editorHost!: HTMLElement;
 	private emptyEl!: HTMLElement;
-	private degradedEl!: HTMLElement;
 	private outputEl!: HTMLElement;
 	private outputScroll!: HTMLElement;
 	private outputPre!: HTMLElement;
@@ -240,18 +260,16 @@ export class CodeBatView extends ItemView {
 			this.contentEl.classList.add("is-tree-hidden");
 		}
 
+		this.ide = new IdeController(this, {
+			toolStrip: this.toolStrip,
+			toolContent: this.toolContent,
+			bottomStrip: this.bottomStrip,
+			bottomContent: this.bottomContent,
+		});
+
 		this.unsubscribeRuntime = this.plugin.runtime.subscribe((snapshot) => {
 			this.onRuntimeSnapshot(snapshot);
 		});
-
-		if (Platform.isMobile) {
-			this.showDegraded(
-				"CodeBat needs Obsidian on desktop",
-				"Monaco and the Python runtime are desktop-sized. On mobile this pane runs no code, downloads nothing and writes nothing.",
-			);
-			this.renderTree();
-			return;
-		}
 
 		this.mountEditor();
 		this.refreshTree();
@@ -263,6 +281,8 @@ export class CodeBatView extends ItemView {
 
 		await this.openInitialFile();
 		this.renderRuntimeState();
+		this.ide?.onModelChanged();
+		if (this.plugin.ide.splitEditor) this.setSplit(true);
 	}
 
 	async onClose(): Promise<void> {
@@ -275,8 +295,11 @@ export class CodeBatView extends ItemView {
 		this.unsubscribeRuntime = null;
 		this.changeSubscription?.dispose();
 		this.changeSubscription = null;
+		this.secondEditor?.dispose();
+		this.secondEditor = null;
 		this.editor?.dispose();
 		this.editor = null;
+		this.ide = null;
 		for (const model of this.models.values()) model.dispose();
 		this.models.clear();
 	}
@@ -284,16 +307,17 @@ export class CodeBatView extends ItemView {
 	refreshTheme(): void {
 		applyCodeBatTheme();
 		this.editor?.updateOptions({ theme: THEME_NAME });
+		this.secondEditor?.updateOptions({ theme: THEME_NAME });
 	}
 
 	applyPreferences(): void {
-		if (this.editor) {
-			applyEditorPreferences(this.editor, {
-				fontSize: this.plugin.settings.editorFontSize,
-				wordWrap: this.plugin.settings.wordWrap,
-				tabSize: this.plugin.settings.tabSize,
-			});
-		}
+		const preferences = {
+			fontSize: this.plugin.settings.editorFontSize,
+			wordWrap: this.plugin.settings.wordWrap,
+			tabSize: this.plugin.settings.tabSize,
+		};
+		if (this.editor) applyEditorPreferences(this.editor, preferences);
+		if (this.secondEditor) applyEditorPreferences(this.secondEditor, preferences);
 	}
 
 	// ---------------------------------------------------------------- layout
@@ -325,6 +349,8 @@ export class CodeBatView extends ItemView {
 		this.runButton.addClass("codebat-run");
 
 		this.toolbarButton(toolbar, "list", "Run all cells", () => void this.run("all"));
+		this.toolbarButton(toolbar, "bug", "Debug file (Ctrl+Alt+D)", () => void this.ide?.debugCurrent());
+		this.toolbarButton(toolbar, "columns-2", "Split editor", () => this.setSplit(!this.splitEnabled));
 		this.stopButton = this.toolbarButton(toolbar, "square", "Stop Python", () => this.stopRuntime());
 		this.saveButton = this.toolbarButton(toolbar, "save", "Save (Ctrl+S)", () => void this.save());
 		this.toolbarButton(toolbar, "file-plus", "New file", () => void this.newFile());
@@ -335,6 +361,8 @@ export class CodeBatView extends ItemView {
 		const main = element("div", "codebat-main", root);
 		const sidebar = element("aside", "codebat-sidebar", main);
 
+		this.toolStrip = element("div", "codebat-tool-strip", sidebar);
+
 		this.filterInput = element("input", "codebat-filter", sidebar);
 		this.filterInput.type = "search";
 		this.filterInput.placeholder = "Filter files";
@@ -344,6 +372,8 @@ export class CodeBatView extends ItemView {
 		});
 
 		this.treeEl = element("div", "codebat-tree", sidebar);
+		this.toolContent = element("div", "codebat-tool-content", sidebar);
+		this.toolContent.addClass("is-hidden");
 		this.runtimeStatusEl = element("div", "codebat-runtime", sidebar);
 
 		const verticalSplitter = element("div", "codebat-splitter codebat-splitter-v", main);
@@ -351,6 +381,8 @@ export class CodeBatView extends ItemView {
 
 		const editorWrap = element("div", "codebat-editor-wrap", main);
 		this.editorHost = element("div", "codebat-editor", editorWrap);
+		this.secondHost = element("div", "codebat-editor codebat-editor-second", editorWrap);
+		this.secondHost.addClass("is-hidden");
 		this.emptyEl = element("div", "codebat-empty", editorWrap);
 		const emptyTitle = element("div", "codebat-empty-title", this.emptyEl);
 		emptyTitle.setText("No file open");
@@ -359,9 +391,6 @@ export class CodeBatView extends ItemView {
 		const createFirst = element("button", "mod-cta", this.emptyEl);
 		createFirst.setText("Create a file");
 		createFirst.addEventListener("click", () => void this.newFile());
-
-		this.degradedEl = element("div", "codebat-degraded", editorWrap);
-		this.degradedEl.addClass("is-hidden");
 
 		const horizontalSplitter = element("div", "codebat-splitter codebat-splitter-h", root);
 		this.installHorizontalSplitter(horizontalSplitter);
@@ -381,6 +410,8 @@ export class CodeBatView extends ItemView {
 			this.outputEl.classList.toggle("is-collapsed");
 		});
 
+		this.bottomStrip = element("div", "codebat-bottom-tabs", this.outputEl);
+
 		this.progressEl = element("div", "codebat-progress", this.outputEl);
 		this.progressEl.addClass("is-hidden");
 		const progressTrack = element("div", "codebat-progress-track", this.progressEl);
@@ -392,6 +423,7 @@ export class CodeBatView extends ItemView {
 		this.setupEl.addClass("is-hidden");
 		this.outputPre = element("pre", "codebat-output-text", this.outputScroll);
 		this.outputImages = element("div", "codebat-images", this.outputScroll);
+		this.bottomContent = element("div", "codebat-bottom-content is-hidden", this.outputEl);
 	}
 
 	private toolbarButton(
@@ -456,6 +488,62 @@ export class CodeBatView extends ItemView {
 		);
 		menu.addItem((item) =>
 			item
+				.setTitle("Run selection")
+				.setIcon("play")
+				.onClick(() => void this.run("selection")),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Run configuration…")
+				.setIcon("settings-2")
+				.onClick(() => this.ide?.showRunConfig()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Debug file")
+				.setIcon("bug")
+				.onClick(() => void this.ide?.debugCurrent()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Format with Black")
+				.setIcon("wand-2")
+				.onClick(() => void this.ide?.format()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Type check with mypy")
+				.setIcon("shield-check")
+				.onClick(() => void this.ide?.typeCheck()),
+		);
+		menu.addSeparator();
+		menu.addItem((item) =>
+			item
+				.setTitle("Search the vault")
+				.setIcon("search")
+				.onClick(() => this.ide?.openSearch()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle(this.splitEnabled ? "Close the split editor" : "Split editor")
+				.setIcon("columns-2")
+				.onClick(() => this.setSplit(!this.splitEnabled)),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Keyboard shortcuts")
+				.setIcon("keyboard")
+				.onClick(() => this.ide?.openShortcuts()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("What CodeBat cannot do")
+				.setIcon("info")
+				.onClick(() => this.ide?.openCannot()),
+		);
+		menu.addSeparator();
+		menu.addItem((item) =>
+			item
 				.setTitle("Save")
 				.setIcon("save")
 				.onClick(() => void this.save()),
@@ -503,8 +591,34 @@ export class CodeBatView extends ItemView {
 		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {
 			void this.run("all");
 		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyL, () => {
+			void this.run("selection");
+		});
 		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
 			void this.save();
+		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyL, () => {
+			void this.ide?.format();
+		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyD, () => {
+			void this.ide?.debugCurrent();
+		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyV, () => {
+			this.ide?.setBottom("variables");
+		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Alt | monaco.KeyCode.KeyT, () => {
+			this.ide?.setBottom("tests");
+		});
+		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {
+			this.ide?.openSearch();
+		});
+
+		this.editor.onMouseDown((event) => {
+			if (event.target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) return;
+			const line = event.target.position?.lineNumber;
+			const path = this.session.active;
+			if (!line || !path) return;
+			this.ide?.toggleBreakpoint(path, line);
 		});
 	}
 
@@ -522,8 +636,12 @@ export class CodeBatView extends ItemView {
 		this.changeSubscription?.dispose();
 		this.changeSubscription = model.onDidChangeContent(() => this.onEditorChanged());
 		this.editor.setModel(model);
+		this.secondEditor?.setModel(model);
 		this.editor.updateOptions({ readOnly: false });
+		if (this.ide) bindModel(model, path, this.ide.featureView());
 		this.editor.focus();
+		this.refreshBreakpoints();
+		this.refreshCellDecorations();
 	}
 
 	private onEditorChanged(): void {
@@ -533,6 +651,9 @@ export class CodeBatView extends ItemView {
 		this.session.setText(text, path);
 		this.updateDirtyIndicators();
 		this.scheduleDraft(path, text);
+		this.ide?.clearInlineOutput();
+		this.ide?.onModelChanged();
+		this.refreshCellDecorations();
 	}
 
 	private scheduleDraft(path: string, text: string): void {
@@ -555,7 +676,7 @@ export class CodeBatView extends ItemView {
 
 	private updateButtons(): void {
 		const snapshot = this.plugin.runtime.snapshot();
-		this.runButton.disabled = !this.session.active || Platform.isMobile;
+		this.runButton.disabled = !this.session.active;
 		this.stopButton.disabled = snapshot.phase !== "running";
 		this.saveButton.disabled = !this.session.active;
 	}
@@ -623,6 +744,29 @@ export class CodeBatView extends ItemView {
 			return;
 		}
 
+		this.notebookOutputs.clear();
+		if (isNotebookPath(normalized)) {
+			try {
+				const document = parseNotebook(text);
+				text = notebookToScript(document);
+				document.cells.forEach((cell, index) => {
+					const textParts = cell.outputs.map((output) => output.text ?? "").filter(Boolean);
+					const images = cell.outputs.flatMap((output) => output.images ?? []);
+					const error = cell.outputs.map((output) => output.error ?? "").find(Boolean) ?? "";
+					if (textParts.length > 0 || images.length > 0 || error) {
+						this.notebookOutputs.set(index, {
+							text: textParts.join("\n"),
+							images,
+							error: error || undefined,
+						});
+					}
+				});
+			} catch (error) {
+				new Notice(`CodeBat could not read this notebook: ${error instanceof Error ? error.message : String(error)}`);
+				return;
+			}
+		}
+
 		const snapshot = this.session.open(normalized, text);
 		let content = snapshot.text;
 
@@ -648,13 +792,10 @@ export class CodeBatView extends ItemView {
 		this.showEditor();
 		this.showModel(normalized, content);
 		this.updateDirtyIndicators();
+		this.ide?.onModelChanged();
 	}
 
 	refreshTree(): void {
-		if (Platform.isMobile) {
-			this.renderTree();
-			return;
-		}
 		this.renderTree();
 	}
 
@@ -720,8 +861,17 @@ export class CodeBatView extends ItemView {
 		}
 
 		const text = this.session.text(path);
+		let diskText = text;
+		if (isNotebookPath(path)) {
+			try {
+				diskText = scriptToNotebook(text, Object.fromEntries(this.notebookOutputs));
+			} catch (error) {
+				new Notice(`CodeBat could not write this notebook: ${error instanceof Error ? error.message : String(error)}`);
+				return false;
+			}
+		}
 		try {
-			await this.app.vault.modify(file, text);
+			await this.app.vault.modify(file, diskText);
 		} catch (error) {
 			new Notice(`CodeBat could not save ${basenameOf(path)}: ${error instanceof Error ? error.message : String(error)}`);
 			return false;
@@ -735,7 +885,6 @@ export class CodeBatView extends ItemView {
 	}
 
 	async newFile(): Promise<void> {
-		if (Platform.isMobile) return;
 		const suggested = this.session.active
 			? `${basenameOf(this.session.active).replace(/\.[^.]+$/, "")}_new.py`
 			: "untitled.py";
@@ -791,9 +940,12 @@ export class CodeBatView extends ItemView {
 	// ------------------------------------------------------------- runtime
 
 	private onRuntimeSnapshot(snapshot: RuntimeSnapshot): void {
-		if (Platform.isMobile) return;
-		this.running = snapshot.phase === "running";
 		this.renderRuntimeState();
+		if (snapshot.phase === "ready" && !this.readyHandled) {
+			this.readyHandled = true;
+			void this.ide?.onReady();
+		}
+		if (snapshot.phase === "cold" || snapshot.phase === "error") this.readyHandled = false;
 	}
 
 	private renderRuntimeState(): void {
@@ -852,7 +1004,8 @@ export class CodeBatView extends ItemView {
 	}
 
 	async installRuntime(): Promise<void> {
-		if (Platform.isMobile || this.runtimeBusy) return;
+		if (this.runtimeBusy) return;
+		this.ide?.setBottom("output");
 		this.runtimeBusy = true;
 		try {
 			const agreed = await confirmRuntimeInstall(this.app, this.plugin.runtime.assets);
@@ -908,7 +1061,7 @@ export class CodeBatView extends ItemView {
 		cacheNote.setText("If a download was interrupted, clearing the cache in CodeBat settings and trying again usually fixes it.");
 	}
 
-	private async renderSetup(): Promise<void> {
+	async renderSetup(): Promise<void> {
 		this.setupEl.empty();
 		this.setupEl.classList.remove("is-hidden");
 		const estimate = await this.plugin.runtime.assets.estimate();
@@ -929,69 +1082,136 @@ export class CodeBatView extends ItemView {
 
 	// ------------------------------------------------------------- running
 
-	private async run(target: "file" | "cell" | "all"): Promise<void> {
-		if (Platform.isMobile) {
-			new Notice("CodeBat runs Python on desktop only.");
-			return;
-		}
+	private async run(target: "file" | "cell" | "selection" | "all"): Promise<void> {
+		await this.ide?.run(target);
+	}
+
+	// ------------------------------------------------------------- workbench
+
+	ideContext(): IdeContext {
+		if (!this.ide) throw new Error("CodeBat is not ready.");
+		return this.ide;
+	}
+
+	editorInstance(): monaco.editor.IStandaloneCodeEditor | null {
+		return this.editor;
+	}
+
+	activeText(): string {
+		return this.session.text(this.session.active);
+	}
+
+	replaceActiveText(text: string): void {
+		const model = this.editor?.getModel();
+		if (model) model.setValue(text);
+	}
+
+	appendOutput(kind: string, text: string): void {
+		this.append(kind, text);
+	}
+
+	appendFigure(base64: string): void {
+		this.appendImage(base64);
+	}
+
+	setFilesVisible(visible: boolean): void {
+		this.filterInput.classList.toggle("is-hidden", !visible);
+		this.treeEl.classList.toggle("is-hidden", !visible);
+		this.toolContent.classList.toggle("is-hidden", visible);
+	}
+
+	setOutputVisible(visible: boolean): void {
+		this.outputScroll.classList.toggle("is-hidden", !visible);
+		if (!visible) this.progressEl.classList.add("is-hidden");
+	}
+
+	refreshBreakpoints(): void {
+		if (!this.editor) return;
 		const path = this.session.active;
-		if (!path || !this.editor) {
-			new Notice("Open a file first.");
-			return;
-		}
-		if (this.running) return;
-
-		if (!this.runtimeInstalled && this.plugin.runtime.snapshot().phase !== "ready") {
-			await this.renderSetup();
-			new Notice("Set up the Python runtime first.");
-			return;
-		}
-
-		const line = this.editor.getPosition()?.lineNumber ?? 1;
-		let steps: RunStep[];
-		try {
-			steps = planRun(
-				this.session.text(path),
-				target === "cell" ? { kind: "cell", line } : { kind: target },
-			);
-		} catch (error) {
-			this.appendError(error instanceof Error ? error.message : String(error), null);
-			return;
-		}
-
-		this.running = true;
-		this.lastErrorLine = null;
-		this.jumpButton.classList.add("is-hidden");
-		this.updateButtons();
-
-		const startedAt = performance.now();
-		this.append("run", `▶ ${target === "file" ? basenameOf(path) : steps.map((step) => step.label).join(" + ")}`);
-
-		try {
-			await this.plugin.runtime.run(steps, {
-				onStep: (label) => {
-					if (steps.length > 1) this.append("step", `— ${label}`);
+		const lines = path ? this.plugin.ide.breakpoints[path] ?? [] : [];
+		this.breakpointDecorations = this.editor.deltaDecorations(
+			this.breakpointDecorations,
+			lines.map((line) => ({
+				range: new monaco.Range(line, 1, line, 1),
+				options: {
+					isWholeLine: false,
+					glyphMarginClassName: "codebat-breakpoint",
+					glyphMarginHoverMessage: { value: "Breakpoint" },
 				},
-				onStdout: (text) => this.append("stdout", text),
-				onStderr: (text) => this.append("stderr", text),
-				onResult: (repr) => this.append("result", `→ ${formatResult(repr)}`),
-				onImage: (data) => this.appendImage(data),
-				onError: (message, traceback) => this.appendError(message, traceback),
-				onDone: (result) => {
-					this.running = false;
-					this.updateButtons();
-					if (result.stopped) this.append("muted", "Stopped.");
-					else if (result.ok) {
-						const duration = result.durationMs || Math.round(performance.now() - startedAt);
-						this.append("muted", `Done in ${formatDuration(duration)}`);
-					}
+			})),
+		);
+	}
+
+	refreshCellDecorations(): void {
+		if (!this.editor) return;
+		const model = this.editor.getModel();
+		if (!model) return;
+		const markers = splitCells(model.getValue()).filter(
+			(cell) => cell.markerLine > 0 && model.getLineContent(cell.markerLine).trim().startsWith("#"),
+		);
+		this.cellDecorations = this.editor.deltaDecorations(
+			this.cellDecorations,
+			markers.map((cell) => ({
+				range: new monaco.Range(cell.markerLine, 1, cell.markerLine, 1),
+				options: {
+					isWholeLine: true,
+					className: "codebat-cell-line",
+					linesDecorationsClassName: "codebat-cell-gutter",
 				},
+			})),
+		);
+	}
+
+	setCellOutput(index: number, output: NotebookOutput): void {
+		if (isNotebookPath(this.session.active ?? "")) this.notebookOutputs.set(index, output);
+	}
+
+	setSplit(enabled: boolean): void {
+		this.splitEnabled = enabled;
+		this.contentEl.classList.toggle("is-split", enabled);
+		this.secondHost.classList.toggle("is-hidden", !enabled);
+		if (enabled && !this.secondEditor) {
+			this.secondEditor = createCodeBatEditor(this.secondHost, {
+				fontSize: this.plugin.settings.editorFontSize,
+				wordWrap: this.plugin.settings.wordWrap,
+				tabSize: this.plugin.settings.tabSize,
 			});
-		} catch (error) {
-			this.running = false;
-			this.updateButtons();
-			this.appendError(error instanceof Error ? error.message : String(error), null);
+			const model = this.editor?.getModel();
+			if (model) this.secondEditor.setModel(model);
+		} else if (!enabled) {
+			this.secondEditor?.dispose();
+			this.secondEditor = null;
 		}
+		this.plugin.ide.splitEditor = enabled;
+		this.plugin.saveIde();
+		window.requestAnimationFrame(() => {
+			this.editor?.layout();
+			this.secondEditor?.layout();
+		});
+	}
+
+	runCurrent(target: "file" | "cell" | "selection" | "all"): void {
+		void this.run(target);
+	}
+
+	debugCurrent(): void {
+		void this.ide?.debugCurrent();
+	}
+
+	formatCurrent(): void {
+		void this.ide?.format();
+	}
+
+	openSearch(): void {
+		this.ide?.openSearch();
+	}
+
+	showShortcuts(): void {
+		this.ide?.openShortcuts();
+	}
+
+	showCannot(): void {
+		this.ide?.openCannot();
 	}
 
 	private append(kind: string, text: string): void {
@@ -1013,7 +1233,7 @@ export class CodeBatView extends ItemView {
 		this.scrollOutput();
 	}
 
-	private appendError(message: string, traceback: string | null): void {
+	appendError(message: string, traceback: string | null): void {
 		const raw = traceback && traceback.trim() ? traceback : message;
 		const parsed = parseTraceback(raw);
 
@@ -1043,7 +1263,7 @@ export class CodeBatView extends ItemView {
 		}
 	}
 
-	private revealLine(line: number): void {
+	revealLine(line: number): void {
 		if (!this.editor) return;
 		this.editor.revealLineInCenter(line);
 		this.editor.setPosition({ lineNumber: line, column: 1 });
@@ -1070,17 +1290,4 @@ export class CodeBatView extends ItemView {
 		this.jumpButton.classList.add("is-hidden");
 	}
 
-	private showDegraded(title: string, detail: string): void {
-		this.degradedEl.empty();
-		this.degradedEl.classList.remove("is-hidden");
-		this.editorHost.classList.add("is-hidden");
-		this.emptyEl.classList.add("is-hidden");
-		const heading = element("div", "codebat-degraded-title", this.degradedEl);
-		heading.setText(title);
-		const body = element("div", "codebat-degraded-body", this.degradedEl);
-		body.setText(detail);
-		this.runButton.disabled = true;
-		this.stopButton.disabled = true;
-		this.saveButton.disabled = true;
-	}
 }

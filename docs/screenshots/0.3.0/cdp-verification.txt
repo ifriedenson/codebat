@@ -1,0 +1,64 @@
+[0.1s] viewport: 1280x800
+[0.1s] ok: workspace ready
+[0.1s] ok: vault open
+[0.1s] ok: codebat plugin loaded
+[0.1s] vault files: notes/scratch.md, ml/train.py, ml/test_train.py, ml/data.csv, hello.py, data.csv
+[0.1s] reusing 2 open CodeBat view
+[0.1s] ok: CodeBat pane visible
+[0.1s] ok: CodeBat view object
+[0.1s] starting the cached runtime
+[4.7s] ok: runtime ready
+[4.7s] runtime status: 3.12.1 · Pyodide 0.26.4
+[4.7s] opening ml/train.py
+[4.7s] ok: Monaco mounted
+[4.7s] ok: train.py in the editor
+[4.7s] running the ML script
+[11.6s] ok: run finished
+[11.6s] ---- output ----
+[11.6s]   ▶ train.py
+[11.6s]   — Environment
+[11.6s]   — File
+[11.6s]   <codebat>:2: DeprecationWarning: 
+[11.6s]   Pyarrow will become a required dependency of pandas in the next major release of pandas (pandas 3.0),
+[11.6s]   (to allow more performant data types, such as the Arrow string type, and better interoperability with other libraries)
+[11.6s]   but was not found to be installed on your system.
+[11.6s]   If this would cause problems for you,
+[11.6s]   please provide us feedback at https://github.com/pandas-dev/pandas/issues/54466
+[11.6s]           
+[11.6s]   rows 30 columns ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'species']
+[11.6s]   accuracy 1.0
+[11.6s]   <codebat>:24: UserWarning: Matplotlib is currently using agg, which is a non-GUI backend, so cannot show the figure.
+[11.6s]   Done in 6.65 s
+[11.6s] ----------------
+[11.6s] matplotlib figures rendered: 1
+[11.9s] screenshot written to docs/screenshots/0.3.0/ml-run-1280.png
+[11.9s] opening the packages panel
+[11.9s] ok: package rows
+[11.9s] ok: package versions
+[11.9s] packages: PackagesRefreshInstall wheel…Runtime cache 181 MB · wheels in memory 57.8 MBnumpy1.26.4offlinekeptArrays and numerical work.loadedStop keepingpandas2.2.0offlinekeptTables, CSV and time series.loadedStop keepingmatplotlib3.5.2offlinekeptPlots drawn as PNG in the pane.loadedStop keepingscipy1.12.0offl
+[12.0s] screenshot written to docs/screenshots/0.3.0/packages-1280.png
+[12.0s] opening the data panel
+[12.0s] ok: dataset table
+[12.0s] data: Datadata.csvml/data.csvPreviewdata.csv · 30 rows × 5 columnssepal_lengthsepal_widthpetal_lengthpetal_widthspecies4.93.21.50.1setosa53.31.20.2setosa4.63.41.20.1setosa4.93.61.20.1setosa5.13.71.40.2setosa5.43.11.50.2setosa4.73.21.30.3setosa4.73.41.50.2setosasepal
+[12.1s] screenshot written to docs/screenshots/0.3.0/data-1280.png
+[12.1s] showing the variables panel
+[12.4s] ok: variable rows
+[12.5s] ok: the frame row
+[12.5s] variables: VARIABLES live in the Python interpreter Refresh features DataFrame sepal_length sepal_width petal_length petal_width 0 4.9 3.2 1.5 0.1 1 5.0 3.3 1.2 0.2 2 … sepal_length float64 [4.9, 5.0, 4.6] sepal_width float64 [3.2, 3.3, 3.4] petal_length float64 [1.5, 1.2, 1.2] petal_width float64 [0.1, 0.2, 0
+[12.8s] ok: dataframe table
+[12.8s] screenshot written to docs/screenshots/0.3.0/variables-1280.png
+[12.8s] setting a breakpoint and debugging
+[12.8s] breakpoints: [15]
+[14.3s] ok: debugger controls
+[14.4s] ok: paused at the breakpoint
+[14.4s] debugger: DEBUGGER recorded run Debug the file Continue Step over Step into Step out 11/20 line 15 <module> line CALL STACK <module> line 15 VARIABLES AT THIS STEP LogisticRegression type <class 'sklearn.linear_model._logistic.LogisticRegression'> train_test_split function <function train_test_split at 0x844a6e8> frame DataFrame sepal_length sepal_width petal_length p
+[14.4s] screenshot written to docs/screenshots/0.3.0/debugger-1280.png
+[14.4s] running pytest on ml/test_train.py
+[15.4s] ok: pytest failure
+[15.4s] pytest: TESTS Run tests pytest runs inside the offline runtime. Click a failure to jump to its line. 1 passed · 1 failed · 0.70 s test_shape 2 ms test_accuracy 1 ms test_train.py:10: in test_accuracy assert 0.9 < 0.5 E assert 0.9 < 0.5
+[15.5s] screenshot written to docs/screenshots/0.3.0/pytest-1280.png
+[15.5s] rendering the pane at 390 px with mobile emulation
+[15.5s] ok: a full-width mobile CodeBat tab
+[17.1s] mobile viewport: 390x844
+[17.1s] mobile pane width: 346
+[17.1s] screenshot written to docs/screenshots/0.3.0/mobile-390.png

@@ -77,6 +77,7 @@ const LANGUAGE_BY_EXTENSION: Record<string, string> = {
 	py: "python",
 	pyi: "python",
 	pyw: "python",
+	ipynb: "python",
 	md: "markdown",
 	markdown: "markdown",
 	mdx: "markdown",

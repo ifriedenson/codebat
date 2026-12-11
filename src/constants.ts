@@ -4,8 +4,24 @@ export const VIEW_TYPE = "codebat-view";
 export const PYODIDE_VERSION = "0.26.4";
 export const PYODIDE_CDN_BASE = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
-/** Loaded on first run so numpy/pandas/matplotlib imports work. */
-export const DEFAULT_PACKAGES = ["numpy", "pandas", "matplotlib"] as const;
+/** Loaded when Python starts, so the common imports work immediately. */
+export const BASE_PACKAGES = ["numpy", "pandas", "matplotlib"] as const;
+
+/**
+ * Everything the one-time download includes. The rest load from that same
+ * cache when a file imports them, so the ML stack stays offline after setup.
+ */
+export const DEFAULT_PACKAGES = [
+	"numpy",
+	"pandas",
+	"matplotlib",
+	"scipy",
+	"scikit-learn",
+	"statsmodels",
+	"sympy",
+	"pillow",
+	"pytest",
+] as const;
 
 /** IndexedDB cache of the runtime files, keyed by source + version. */
 export const RUNTIME_CACHE_DB = "codebat-runtime";
@@ -23,6 +39,10 @@ export const PLUGIN_RUNTIME_FOLDER = "runtime";
 
 export const MAX_OUTPUT_CHARS = 400_000;
 
+/** Largest file the data panel and a test run will copy into Python. */
+export const MAX_SYNC_FILE_BYTES = 40 * 1024 * 1024;
+export const MAX_SYNC_TOTAL_BYTES = 80 * 1024 * 1024;
+
 export type RuntimeSource = "plugin" | "cdn" | "local";
 
 export interface CodeBatSettings {
@@ -32,6 +52,7 @@ export interface CodeBatSettings {
 	editorFontSize: number;
 	wordWrap: boolean;
 	tabSize: number;
+	formatLineLength: number;
 }
 
 export const DEFAULT_SETTINGS: CodeBatSettings = {
@@ -41,4 +62,5 @@ export const DEFAULT_SETTINGS: CodeBatSettings = {
 	editorFontSize: 13,
 	wordWrap: false,
 	tabSize: 4,
+	formatLineLength: 88,
 };

@@ -97,6 +97,13 @@ export class CodeBatSettingTab extends PluginSettingTab {
 					}),
 			);
 
+		new Setting(containerEl)
+			.setName("What CodeBat cannot do")
+			.setDesc("GPU packages, a shell, git commits and remote interpreters cannot run inside the app. The list gives the reason for each one.")
+			.addButton((button) =>
+				button.setButtonText("Show the limits").onClick(() => this.plugin.showCannotDialog()),
+			);
+
 		new Setting(containerEl).setName("Editor").setHeading();
 
 		new Setting(containerEl).setName("Font size").addSlider((slider) =>
@@ -133,6 +140,20 @@ export class CodeBatSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 					this.plugin.refreshEditorPreferences();
 				}),
+			);
+
+		new Setting(containerEl)
+			.setName("Line length")
+			.setDesc("The PEP 8 check and Black use this width.")
+			.addSlider((slider) =>
+				slider
+					.setLimits(72, 120, 1)
+					.setValue(this.plugin.settings.formatLineLength)
+					.setDynamicTooltip()
+					.onChange(async (value) => {
+						this.plugin.settings.formatLineLength = value;
+						await this.plugin.saveSettings();
+					}),
 			);
 
 		const note = containerEl.createEl("p", { cls: "codebat-settings-note" });

@@ -79,6 +79,26 @@ The final run completed every step (numbers from `cdp-verification.txt`):
 
 The console capture contains no plugin errors; the only line is Obsidian's own developer-console banner.
 
+## 0.3.0 workbench run
+
+The 0.2.1 screenshots above are still in this folder. The 0.3.0 run used the same AppImage and Xvfb-free setup at **1280×800** (`ismobile=false`) and **390×844** with mobile emulation (`ismobile=true`), against a throwaway vault with `ml/data.csv`, `ml/train.py` and `ml/test_train.py`.
+
+| File | What it shows |
+| --- | --- |
+| `screenshots/0.3.0/ml-run-1280.png` | `pd.read_csv`, a scikit-learn `LogisticRegression` fit (`accuracy 1.0`) and a matplotlib figure |
+| `screenshots/0.3.0/packages-1280.png` | Package rows with versions, offline/online badges, kept state and the 181 MB cache |
+| `screenshots/0.3.0/data-1280.png` | Dataset browser: 30 rows × 5 columns, dtypes and preview |
+| `screenshots/0.3.0/variables-1280.png` | Live variables with types and values |
+| `screenshots/0.3.0/debugger-1280.png` | Breakpoint at line 15, call stack and variables at the step |
+| `screenshots/0.3.0/pytest-1280.png` | 1 passed, 1 failed, with the failure text |
+| `screenshots/0.3.0/mobile-390.png` | The pane at 390 px, 346 px wide, with the editor and output tabs |
+
+The run was driven by `scripts/verify-ide.mjs`. It reuses the open pane, starts the cached runtime, runs the ML file, opens each panel, sets the breakpoint, runs pytest and changes the viewport. Console capture (`screenshots/0.3.0/cdp-console.txt`) contains only Obsidian's developer-console banner and a monospace font warning; there are no exceptions.
+
+The runtime was already in the cache, so the screenshots show the workbench, not the consent dialog. The consent dialog and the download path are covered by the unit tests and by the 0.2.1 run above; the 0.3.0 runtime adds the ML wheels to that same download.
+
+Not covered by this run: a real phone, a live pause (the debugger replays a recorded run), Git writes (read-only), parquet, PyTorch/TensorFlow, and Black/mypy, which need a network connection for their first install in a session.
+
 ## What this proves and what it does not
 
 Proven: the plugin loads, the pane opens, the runtime download dialog is accurate, Python 3.12.1 runs numpy/pandas/matplotlib, Monaco receives real keystrokes, output and tracebacks render with working line jumps, Stop kills a runaway loop, save changes the file on disk, and a second pane works in a tab.

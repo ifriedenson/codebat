@@ -41,7 +41,9 @@ class ConsentModal extends Modal {
 		}
 
 		const packages = contentEl.createEl("p", { cls: "codebat-modal-muted" });
-		packages.setText(`Includes Python, numpy, pandas and matplotlib (${DEFAULT_PACKAGES.join(", ")}).`);
+		packages.setText(
+			`Includes Python and the machine-learning stack: ${DEFAULT_PACKAGES.join(", ")}. They load from this cache when a script imports them, so the ML work stays offline.`,
+		);
 
 		const buttons = contentEl.createDiv({ cls: "codebat-modal-buttons" });
 		const cancel = buttons.createEl("button", { text: "Cancel" });

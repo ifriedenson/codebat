@@ -57,11 +57,12 @@ export interface RuntimeEstimate {
 }
 
 /**
- * Measured size of the pinned Pyodide build plus numpy, pandas and matplotlib
- * and their dependencies. Shown before the first download so the consent dialog
+ * Measured size of the pinned Pyodide build plus the ML stack (numpy, pandas,
+ * matplotlib, scipy, scikit-learn, statsmodels, sympy, Pillow and pytest) and
+ * their dependencies. Shown before the first download so the consent dialog
  * does not need to touch the network.
  */
-export const APPROXIMATE_RUNTIME_BYTES = 74_940_963;
+export const APPROXIMATE_RUNTIME_BYTES = 189_725_715;
 
 function parseLock(bytes: ArrayBuffer): PyodideLock {
 	const parsed = JSON.parse(new TextDecoder().decode(bytes)) as PyodideLock;

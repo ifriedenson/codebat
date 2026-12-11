@@ -9,9 +9,10 @@
  * The Pyodide loader is a classic script that expects the global scope. It is
  * started with importScripts from a blob URL, which is the same thing a script
  * tag does, and needs no eval. User code never reaches JavaScript: it is passed
- * as an argument to a Python function defined once by the bootstrap.
+ * as an argument to the kernel's Python function.
  */
-import { DEFAULT_PACKAGES, VIRTUAL_RUNTIME_BASE } from "../constants";
+import { BASE_PACKAGES, VIRTUAL_RUNTIME_BASE } from "../constants";
+import { KERNEL_SOURCE } from "../py/kernel";
 
 interface WorkerScope {
 	postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -30,18 +31,37 @@ interface RunMessage {
 	type: "run";
 	runId: string;
 	steps: Array<{ label: string; code: string }>;
+	debug?: boolean;
+	breakpoints?: number[];
 }
 
-type IncomingMessage = InitMessage | RunMessage;
+interface CallMessage {
+	type: "call";
+	requestId: string;
+	op: string;
+	payload: unknown;
+}
+
+type IncomingMessage = InitMessage | RunMessage | CallMessage;
 
 interface PyodideApi {
 	version?: string;
 	runPython(code: string): unknown;
 	runPythonAsync(code: string): Promise<unknown>;
-	loadPackage(packages: string[], options?: { messageCallback?: (text: string) => void }): Promise<void>;
+	loadPackage(
+		packages: string[],
+		options?: { messageCallback?: (text: string) => void; checkIntegrity?: boolean },
+	): Promise<void>;
+	loadPackagesFromImports(
+		code: string,
+		options?: { messageCallback?: (text: string) => void },
+	): Promise<void>;
 	setStdout(options: { batched: (text: string) => void }): void;
 	setStderr(options: { batched: (text: string) => void }): void;
-	globals: { get(name: string): unknown };
+	globals: {
+		get(name: string): unknown;
+		set(name: string, value: unknown): void;
+	};
 }
 
 interface PythonCallable {
@@ -88,6 +108,8 @@ const realImportScripts = scope.importScripts?.bind(scope);
 let pyodide: PyodideApi | null = null;
 let runSource: PythonCallable | null = null;
 let listFigures: PythonCallable | null = null;
+let busy = false;
+const loadedPackages = new Set<string>();
 
 function post(message: unknown): void {
 	scope.postMessage(message);
@@ -153,67 +175,44 @@ function installFileServing(): void {
 	};
 }
 
-const BOOTSTRAP = `
-import sys
-import __main__
+function asStringArray(value: unknown): string[] {
+	if (!value) return [];
+	const proxy = value as { toJs?: () => unknown; destroy?: () => void };
+	try {
+		const js = typeof proxy.toJs === "function" ? proxy.toJs() : value;
+		return Array.from(js as ArrayLike<unknown>).map((item) => String(item));
+	} finally {
+		if (typeof proxy.destroy === "function") proxy.destroy();
+	}
+}
 
-_codebat_globals = __main__.__dict__
+function release(value: unknown): void {
+	const proxy = value as { destroy?: () => void } | null;
+	if (proxy && typeof proxy.destroy === "function") proxy.destroy();
+}
 
-def _codebat_run(source, filename):
-    # The final expression becomes an assignment to a private name, and the
-    # whole tree runs once with exec. Its repr is the value a REPL would show.
-    import ast
-    tree = ast.parse(source, filename=filename)
-    captured = False
-    if tree.body and isinstance(tree.body[-1], ast.Expr):
-        last = tree.body.pop()
-        tree.body.append(
-            ast.Assign(
-                targets=[ast.Name(id="_codebat_last_value", ctx=ast.Store())],
-                value=last.value,
-            )
-        )
-        captured = True
-    ast.fix_missing_locations(tree)
-    _codebat_globals.pop("_codebat_last_value", None)
-    exec(compile(tree, filename, "exec"), _codebat_globals)
-    if captured and "_codebat_last_value" in _codebat_globals:
-        return repr(_codebat_globals["_codebat_last_value"])
-    return None
+/** Run one kernel operation. Payload values travel as globals, never as code. */
+async function callKernel(op: string, payload: unknown): Promise<string> {
+	if (!pyodide) throw new Error("Python is not running.");
+	pyodide.globals.set("_codebat_op_value", op);
+	pyodide.globals.set("_codebat_payload_value", JSON.stringify(payload ?? {}));
+	const result = await pyodide.runPythonAsync(
+		"_codebat_api_async(_codebat_op_value, _codebat_payload_value)",
+	);
+	const text = result === undefined || result === null ? "null" : String(result);
+	release(result);
+	return text;
+}
 
-def _codebat_figures():
-    if "matplotlib" not in sys.modules:
-        return []
-    try:
-        import base64
-        import io
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        images = []
-        for number in plt.get_fignums():
-            figure = plt.figure(number)
-            buffer = io.BytesIO()
-            figure.savefig(buffer, format="png", bbox_inches="tight", dpi=110)
-            images.append(base64.b64encode(buffer.getvalue()).decode("ascii"))
-        plt.close("all")
-        return images
-    except Exception:
-        return []
-
-def _codebat_python_version():
-    return sys.version.split()[0]
-
-# Pyodide's default matplotlib backend draws into the page's DOM, which a
-# worker does not have. Agg renders to a buffer we can turn into a PNG.
-try:
-    import os
-    os.environ["MPLBACKEND"] = "Agg"
-    import matplotlib
-    matplotlib.use("Agg", force=True)
-except Exception:
-    pass
-`;
+async function loadFromImports(code: string): Promise<void> {
+	if (!pyodide) return;
+	try {
+		await pyodide.loadPackagesFromImports(code);
+	} catch {
+		// An import of the user's own module is not a package. The import
+		// statement itself will fail with Python's own message if it is wrong.
+	}
+}
 
 async function initialise(message: InitMessage): Promise<void> {
 	for (const url of scriptUrls.values()) URL.revokeObjectURL(url);
@@ -251,11 +250,12 @@ async function initialise(message: InitMessage): Promise<void> {
 	pyodide.setStdout({ batched: (text: string) => post({ type: "stdout", text }) });
 	pyodide.setStderr({ batched: (text: string) => post({ type: "stderr", text }) });
 
-	await pyodide.loadPackage(message.packages.length > 0 ? message.packages : [...DEFAULT_PACKAGES], {
+	await pyodide.loadPackage([...BASE_PACKAGES], {
 		messageCallback: (text: string) => post({ type: "status", message: text }),
 	});
+	for (const name of BASE_PACKAGES) loadedPackages.add(name);
 
-	await pyodide.runPythonAsync(BOOTSTRAP);
+	await pyodide.runPythonAsync(KERNEL_SOURCE);
 
 	const runner = pyodide.globals.get("_codebat_run");
 	if (typeof runner !== "function") {
@@ -278,22 +278,6 @@ async function initialise(message: InitMessage): Promise<void> {
 	});
 }
 
-function asStringArray(value: unknown): string[] {
-	if (!value) return [];
-	const proxy = value as { toJs?: () => unknown; destroy?: () => void };
-	try {
-		const js = typeof proxy.toJs === "function" ? proxy.toJs() : value;
-		return Array.from(js as ArrayLike<unknown>).map((item) => String(item));
-	} finally {
-		if (typeof proxy.destroy === "function") proxy.destroy();
-	}
-}
-
-function release(value: unknown): void {
-	const proxy = value as { destroy?: () => void } | null;
-	if (proxy && typeof proxy.destroy === "function") proxy.destroy();
-}
-
 async function runRequest(message: RunMessage): Promise<void> {
 	if (!pyodide) {
 		post({ type: "error", message: "Python is not running.", runId: message.runId });
@@ -301,12 +285,29 @@ async function runRequest(message: RunMessage): Promise<void> {
 		return;
 	}
 
+	busy = true;
 	const startedAt = Date.now();
 	let ok = true;
 
 	try {
+		if (message.debug) {
+			post({ type: "step", label: "Recording the run", runId: message.runId });
+			const source = message.steps.map((step) => step.code).join("\n");
+			await loadFromImports(source);
+			const text = await callKernel("debug.trace", {
+				source,
+				breakpoints: message.breakpoints ?? [],
+			});
+			post({ type: "trace", trace: text, runId: message.runId });
+			post({ type: "done", ok: true, durationMs: Date.now() - startedAt, runId: message.runId });
+			return;
+		}
+
 		for (const step of message.steps) {
 			post({ type: "step", label: step.label, runId: message.runId });
+
+			// Load any bundled package this code imports from the runtime cache.
+			await loadFromImports(step.code);
 
 			// The code goes in as a Python string argument. No JavaScript code
 			// is built from it, so nothing here evaluates source.
@@ -330,7 +331,49 @@ async function runRequest(message: RunMessage): Promise<void> {
 		const messageText = error instanceof Error ? error.message : String(error);
 		post({ type: "error", message: messageText, runId: message.runId });
 	} finally {
+		busy = false;
 		post({ type: "done", ok, durationMs: Date.now() - startedAt, runId: message.runId });
+	}
+}
+
+async function callRequest(message: CallMessage): Promise<void> {
+	const reply = (body: Record<string, unknown>): void =>
+		post({ type: "response", requestId: message.requestId, ...body });
+
+	if (!pyodide) {
+		reply({ ok: false, error: "Python is not running." });
+		return;
+	}
+	if (busy) {
+		reply({ ok: false, error: "Python is busy. Stop the run first." });
+		return;
+	}
+
+	busy = true;
+	try {
+		if (message.op === "packages.load") {
+			const names = Array.isArray((message.payload as { names?: unknown }).names)
+				? ((message.payload as { names: unknown[] }).names.filter(
+						(item): item is string => typeof item === "string",
+					))
+				: [];
+			const extra = names.filter((name) => !loadedPackages.has(name));
+			if (extra.length > 0) {
+				await pyodide.loadPackage(extra, {
+					messageCallback: (text: string) => post({ type: "status", message: text }),
+				});
+				for (const name of extra) loadedPackages.add(name);
+			}
+			reply({ ok: true, value: JSON.stringify({ loaded: names }) });
+			return;
+		}
+
+		const text = await callKernel(message.op, message.payload);
+		reply({ ok: true, value: text });
+	} catch (error) {
+		reply({ ok: false, error: error instanceof Error ? error.message : String(error) });
+	} finally {
+		busy = false;
 	}
 }
 
@@ -350,5 +393,10 @@ scope.onmessage = (event: MessageEvent): void => {
 
 	if (message.type === "run") {
 		void runRequest(message);
+		return;
+	}
+
+	if (message.type === "call") {
+		void callRequest(message);
 	}
 };

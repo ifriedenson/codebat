@@ -1,9 +1,9 @@
 {
   "id": "codebat",
   "name": "CodeBat",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "A code pane with the Monaco editor and local Python: Pyodide in WebAssembly, no server and no install.",
+  "description": "A Python and machine-learning workbench: Monaco, offline Pyodide, data files, tests, a variables view and a debugger.",
   "author": "Isaac",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

@@ -1,0 +1,2 @@
+console.log: %cObsidian Developer Console color:#7f6df2; font-size:40px; font-weight:bold;
+console.warning: monospace assumptions have been violated, therefore disabling monospace optimizations!

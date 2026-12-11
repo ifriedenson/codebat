@@ -91,16 +91,20 @@ jobs:
             jq -n \
               --arg tag "$TAG" \
               --arg name "CodeBat $TAG" \
-              --arg body "CodeBat $TAG. See CHANGELOG.md for what changed. Assets: main.js, manifest.json and styles.css." \
+              --arg body "CodeBat $TAG. See CHANGELOG.md for what changed. Assets: main.js, manifest.json, styles.css and SHA256SUMS." \
               '{tag_name: $tag, name: $name, body: $body, draft: false, prerelease: false}' \
               > release.json
             gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input release.json
           fi
 
-      # Exactly the three files an Obsidian plugin install needs. Extra files
-      # are reported as unsupported by the plugin scanner.
+      # The three files an Obsidian plugin install needs, plus the checksum
+      # file the 0.3.0 request asks for. The checksums are computed from the
+      # exact bytes that are uploaded.
+      - name: Write SHA256SUMS
+        run: sha256sum main.js manifest.json styles.css > SHA256SUMS
+
       - name: Upload the plugin assets
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.version }}
-        run: gh release upload "$TAG" main.js manifest.json styles.css --clobber
+        run: gh release upload "$TAG" main.js manifest.json styles.css SHA256SUMS --clobber

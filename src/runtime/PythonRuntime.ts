@@ -1,5 +1,5 @@
 import pyodideWorkerSource from "virtual:codebat-worker:pyodide";
-import { DEFAULT_PACKAGES } from "../constants";
+import { BASE_PACKAGES } from "../constants";
 import type { RunStep } from "../core/runPlan";
 import {
 	RuntimeAssets,
@@ -26,7 +26,28 @@ export interface RunCallbacks {
 	onResult?: (repr: string) => void;
 	onImage?: (dataUrl: string) => void;
 	onError?: (message: string, traceback: string | null) => void;
+	onTrace?: (trace: string) => void;
 	onDone?: (result: { ok: boolean; stopped: boolean; durationMs: number }) => void;
+}
+
+export interface RunOptions {
+	debug?: boolean;
+	breakpoints?: number[];
+}
+
+interface PendingCall {
+	resolve: (value: unknown) => void;
+	reject: (error: Error) => void;
+}
+
+function bytesToBase64(bytes: ArrayBuffer): string {
+	const view = new Uint8Array(bytes);
+	let binary = "";
+	const chunk = 0x8000;
+	for (let index = 0; index < view.length; index += chunk) {
+		binary += String.fromCharCode(...view.subarray(index, index + chunk));
+	}
+	return btoa(binary);
 }
 
 interface InitHook {
@@ -43,6 +64,8 @@ export class PythonRuntime {
 	private starting: Promise<void> | null = null;
 	private active: { runId: string; callbacks: RunCallbacks } | null = null;
 	private initHook: InitHook | null = null;
+	private pending = new Map<string, PendingCall>();
+	private callChain: Promise<unknown> = Promise.resolve();
 	private listeners = new Set<(snapshot: RuntimeSnapshot) => void>();
 	private state: RuntimeSnapshot = {
 		phase: "cold",
@@ -132,7 +155,7 @@ export class PythonRuntime {
 			{
 				type: "init",
 				files: prepared.files.map((file) => [file.name, file.bytes]),
-				packages: [...DEFAULT_PACKAGES],
+				packages: [...BASE_PACKAGES],
 			},
 			buffers,
 		);
@@ -197,6 +220,26 @@ export class PythonRuntime {
 				this.active?.callbacks.onError?.(text, text);
 				return;
 			}
+			case "trace":
+				this.active?.callbacks.onTrace?.(String(message.trace ?? ""));
+				return;
+			case "response": {
+				const requestId = String(message.requestId ?? "");
+				const pending = this.pending.get(requestId);
+				if (!pending) return;
+				this.pending.delete(requestId);
+				if (!message.ok) {
+					pending.reject(new Error(String(message.error ?? "Python failed to answer.")));
+					return;
+				}
+				const text = String(message.value ?? "null");
+				try {
+					pending.resolve(JSON.parse(text) as unknown);
+				} catch {
+					pending.resolve(text);
+				}
+				return;
+			}
 			case "done": {
 				const active = this.active;
 				this.active = null;
@@ -224,10 +267,65 @@ export class PythonRuntime {
 			this.initHook = null;
 			hook.reject(new Error(message));
 		}
+		this.rejectPending(message);
 		this.disposeWorker();
 	}
 
-	async run(steps: RunStep[], callbacks: RunCallbacks): Promise<void> {
+	private rejectPending(message: string): void {
+		for (const call of this.pending.values()) call.reject(new Error(message));
+		this.pending.clear();
+	}
+
+	/**
+	 * One kernel operation. Calls are serialised so two panels cannot send
+	 * Python work at the same time. Requires a ready interpreter: a panel must
+	 * never start a download the user has not agreed to.
+	 */
+	request<T = unknown>(op: string, payload: unknown = {}): Promise<T> {
+		if (!this.worker || this.state.phase !== "ready") {
+			return Promise.reject(new Error("Python is not running. Set up the runtime first."));
+		}
+		const task = (): Promise<T> =>
+			new Promise<T>((resolve, reject) => {
+				const requestId = `call-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+				this.pending.set(requestId, {
+					resolve: resolve as (value: unknown) => void,
+					reject,
+				});
+				this.worker?.postMessage({ type: "call", requestId, op, payload });
+			});
+		const next = this.callChain.then(task, task);
+		this.callChain = next.then(
+			() => undefined,
+			() => undefined,
+		);
+		return next;
+	}
+
+	/** Copy vault files into /vault inside Python (bounded by the caller). */
+	async syncVault(root: string, files: Array<{ path: string; bytes: ArrayBuffer }>): Promise<number> {
+		const payload = files.map((file) => ({
+			path: root ? `${root}/${file.path}` : file.path,
+			base64: bytesToBase64(file.bytes),
+		}));
+		const result = await this.request<{ written?: number; error?: string }>("vault.sync", { files: payload });
+		if (result && typeof result.error === "string") throw new Error(result.error);
+		return result?.written ?? 0;
+	}
+
+	async installPackages(names: string[]): Promise<unknown> {
+		return this.request("packages.install", { names });
+	}
+
+	async installWheel(fileName: string, bytes: ArrayBuffer): Promise<unknown> {
+		const safe = fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+		return this.request("packages.install", {
+			wheel: bytesToBase64(bytes),
+			wheelPath: `/tmp/codebat-wheels/${safe}`,
+		});
+	}
+
+	async run(steps: RunStep[], callbacks: RunCallbacks, options: RunOptions = {}): Promise<void> {
 		if (this.active) {
 			callbacks.onError?.("A run is already in progress. Press Stop first.", null);
 			callbacks.onDone?.({ ok: false, stopped: false, durationMs: 0 });
@@ -259,6 +357,8 @@ export class PythonRuntime {
 			type: "run",
 			runId,
 			steps: steps.map((step) => ({ label: step.label, code: step.code })),
+			debug: options.debug === true,
+			breakpoints: options.debug ? (options.breakpoints ?? []) : [],
 		});
 	}
 
@@ -266,6 +366,7 @@ export class PythonRuntime {
 		if (this.state.phase !== "running" && !this.active) return;
 		const active = this.active;
 		this.active = null;
+		this.rejectPending("Python was stopped.");
 		this.disposeWorker();
 		this.setState({ phase: "stopped", message: null, error: null });
 		active?.callbacks.onDone?.({ ok: false, stopped: true, durationMs: 0 });
@@ -283,6 +384,7 @@ export class PythonRuntime {
 
 	dispose(): void {
 		this.active = null;
+		this.rejectPending("Python was shut down.");
 		this.disposeWorker();
 		this.listeners.clear();
 	}
