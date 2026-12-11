@@ -63,7 +63,7 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 
 ## Packages that work, and how
 
-Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0, pytest 8.1.1, Black 24.4.2 and mypy 1.9.0, with their dependencies. They load from the same cache when a script imports them. Black and mypy are extra cached wheels, not part of the Pyodide lock, but they need no network: their wheels are unpacked from the cache into a private site folder. The one-time runtime is about 211 MiB (220,900,964 bytes).
+Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0, pytest 8.1.1, Black 24.4.2 and mypy 1.9.0, with their dependencies. They load from the same cache when a script imports them. Black is an extra cached wheel, not part of the Pyodide lock; mypy is in the lock and gets its two pure-Python dependencies from the extra wheels. Both need no network: Black's wheels are unpacked from the cache into a private site folder, and mypy's wasm wheel loads from the cache. The one-time runtime is about 211 MiB (220,900,964 bytes).
 
 Installed with micropip while online, then usable until Python restarts: seaborn and openpyxl. Both are pure Python. They are not in the runtime download; the Packages panel says so.
 
