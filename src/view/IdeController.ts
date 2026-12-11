@@ -629,8 +629,8 @@ export class IdeController implements IdeContext {
 				{ source, lineLength: this.settings.formatLineLength },
 			);
 			if (result.missing) {
-				this.notify("Installing Black with micropip. This needs a network connection once.");
-				await this.runtime.installPackages(["black"]);
+				this.notify("Loading Black from the offline runtime.");
+				await this.request("packages.load", { names: ["black"] });
 				const retry = await this.request<{ formatted?: string; missing?: boolean; error?: string }>(
 					"format.black",
 					{ source, lineLength: this.settings.formatLineLength },
@@ -670,8 +670,8 @@ export class IdeController implements IdeContext {
 				{ source: active.text, path: "/tmp/codebat_typecheck.py" },
 			);
 			if (result.missing) {
-				this.notify("Installing mypy with micropip. This needs a network connection once.");
-				await this.runtime.installPackages(["mypy"]);
+				this.notify("Loading mypy from the offline runtime.");
+				await this.request("packages.load", { names: ["mypy"] });
 				const retry = await this.request<{ output?: string; missing?: boolean }>("types.mypy", {
 					source: active.text,
 					path: "/tmp/codebat_typecheck.py",

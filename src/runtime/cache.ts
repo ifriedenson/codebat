@@ -4,6 +4,8 @@ export interface CacheMeta {
 	files: number;
 	bytes: number;
 	updatedAt: number;
+	/** Which runtime bundle produced these files. Older entries lack it. */
+	runtimeBuild?: string;
 }
 
 const META_KEY = "__codebat_meta__";

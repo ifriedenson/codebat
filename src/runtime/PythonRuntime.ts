@@ -314,11 +314,13 @@ export class PythonRuntime {
 	}
 
 	async installPackages(names: string[]): Promise<unknown> {
+		await this.request("packages.load", { names: ["micropip"] });
 		return this.request("packages.install", { names });
 	}
 
 	async installWheel(fileName: string, bytes: ArrayBuffer): Promise<unknown> {
 		const safe = fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+		await this.request("packages.load", { names: ["micropip"] });
 		return this.request("packages.install", {
 			wheel: bytesToBase64(bytes),
 			wheelPath: `/tmp/codebat-wheels/${safe}`,

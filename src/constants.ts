@@ -21,7 +21,13 @@ export const DEFAULT_PACKAGES = [
 	"sympy",
 	"pillow",
 	"pytest",
+	"click",
+	"mypy",
+	"micropip",
 ] as const;
+
+/** Bumped when the cached runtime gains files, so the size estimate is exact. */
+export const RUNTIME_BUNDLE_VERSION = "0.3.1";
 
 /** IndexedDB cache of the runtime files, keyed by source + version. */
 export const RUNTIME_CACHE_DB = "codebat-runtime";

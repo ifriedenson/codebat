@@ -10,9 +10,11 @@ import {
 	PLUGIN_RUNTIME_FOLDER,
 	PYODIDE_CDN_BASE,
 	PYODIDE_VERSION,
+	RUNTIME_BUNDLE_VERSION,
 	type CodeBatSettings,
 	type RuntimeSource,
 } from "../constants";
+import { OFFLINE_WHEELS, wheelFor } from "./offlineWheels";
 import {
 	LOCK_FILE,
 	pythonVersionOf,
@@ -58,11 +60,11 @@ export interface RuntimeEstimate {
 
 /**
  * Measured size of the pinned Pyodide build plus the ML stack (numpy, pandas,
- * matplotlib, scipy, scikit-learn, statsmodels, sympy, Pillow and pytest) and
- * their dependencies. Shown before the first download so the consent dialog
- * does not need to touch the network.
+ * matplotlib, scipy, scikit-learn, statsmodels, sympy, Pillow, pytest, click
+ * and mypy), their dependencies and Black's pure-Python wheels. Shown before
+ * the first download so the consent dialog does not need the network.
  */
-export const APPROXIMATE_RUNTIME_BYTES = 189_725_715;
+export const APPROXIMATE_RUNTIME_BYTES = 220_900_964;
 
 function parseLock(bytes: ArrayBuffer): PyodideLock {
 	const parsed = JSON.parse(new TextDecoder().decode(bytes)) as PyodideLock;
@@ -236,17 +238,21 @@ export class RuntimeAssets {
 		const source = this.settings.runtimeSource;
 		if (source === "cdn") {
 			const meta = await this.cache.getMeta();
+			const exact = Boolean(meta && meta.runtimeBuild === RUNTIME_BUNDLE_VERSION);
 			return {
 				source,
 				sourceLabel: this.cdnBase(),
-				totalBytes: meta?.bytes ?? APPROXIMATE_RUNTIME_BYTES,
-				exact: Boolean(meta),
+				totalBytes: exact && meta ? meta.bytes : APPROXIMATE_RUNTIME_BYTES,
+				exact,
 			};
 		}
 
 		try {
 			const { lock } = await this.readLock();
-			const names = runtimeFileNames(lock, DEFAULT_PACKAGES);
+			const names = [
+				...runtimeFileNames(lock, DEFAULT_PACKAGES),
+				...OFFLINE_WHEELS.map((wheel) => wheel.fileName),
+			];
 			const sizes = await Promise.all(names.map((name) => this.localFileSize(name)));
 			const known = sizes.filter((size): size is number => typeof size === "number");
 			return {
@@ -288,14 +294,22 @@ export class RuntimeAssets {
 		});
 
 		const { lock } = await this.readLock();
-		const names = runtimeFileNames(lock, DEFAULT_PACKAGES);
+		const names = [
+			...runtimeFileNames(lock, DEFAULT_PACKAGES),
+			...OFFLINE_WHEELS.map((wheel) => wheel.fileName),
+		];
 
 		const sizes = new Map<string, number | null>();
 		if (source === "cdn") {
 			await Promise.all(
 				names.map(async (name) => {
 					const cached = await this.cache.get(this.cacheKey(name));
-					sizes.set(name, cached ? cached.byteLength : await this.remoteSize(`${this.cdnBase()}${name}`));
+					if (cached) {
+						sizes.set(name, cached.byteLength);
+						return;
+					}
+					const wheel = wheelFor(name);
+					sizes.set(name, wheel ? wheel.bytes : await this.remoteSize(`${this.cdnBase()}${name}`));
 				}),
 			);
 		} else {
@@ -312,12 +326,14 @@ export class RuntimeAssets {
 
 		for (let index = 0; index < names.length; index++) {
 			const name = names[index];
+			const wheel = wheelFor(name);
 			let bytes: ArrayBuffer | null = null;
 
 			if (source === "cdn") {
 				bytes = await this.cache.get(this.cacheKey(name));
 			} else {
 				bytes = await this.readLocalFile(name);
+				if (!bytes && wheel) continue;
 				if (!bytes) {
 					throw new Error(
 						`${this.sourceLabel()} is missing ${name}. CodeBat needs the complete Pyodide "full" build (pyodide.js, pyodide.asm.js, pyodide.asm.wasm, python_stdlib.zip, pyodide-lock.json and the wheels).`,
@@ -329,7 +345,8 @@ export class RuntimeAssets {
 				if (source !== "cdn") {
 					throw new Error(`${this.sourceLabel()} is missing ${name}.`);
 				}
-				bytes = await this.download(`${this.cdnBase()}${name}`, (received) => {
+				const url = wheel ? wheel.url : `${this.cdnBase()}${name}`;
+				bytes = await this.download(url, (received) => {
 					onProgress({
 						phase: "downloading",
 						message: name,
@@ -360,6 +377,7 @@ export class RuntimeAssets {
 				files: files.length,
 				bytes: processedBytes,
 				updatedAt: Date.now(),
+				runtimeBuild: RUNTIME_BUNDLE_VERSION,
 			});
 		}
 

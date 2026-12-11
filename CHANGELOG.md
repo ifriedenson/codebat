@@ -2,6 +2,39 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.3.1 — 2026-12-11
+
+Black and mypy now work offline; the last open parity rows are closed.
+
+### Added
+
+- Black 24.4.2 in the offline runtime, with click 8.1.7, pathspec 0.12.1, platformdirs 4.2.2 and mypy_extensions 1.0.0.
+- mypy 1.9.0 in the offline runtime, with typing_extensions 4.12.2 and mypy_extensions 1.0.0.
+- `src/runtime/offlineWheels.ts` pins every extra wheel URL, byte size and SHA-256. The runtime cache stores those files and `prepare` counts them in the consent size.
+- `RUNTIME_BUNDLE_VERSION` and `CacheMeta.runtimeBuild` record which bundle produced a cache.
+- Tests for the extra-wheel manifest, size total, file names and Black/mypy package rows.
+
+### Changed
+
+- Black's pure-Python wheels are unpacked from the cache into a private site folder on first use. mypy's wasm wheel loads from the Pyodide lock. Both paths use no network.
+- The Packages panel lists Black and mypy as offline packages. Seaborn and openpyxl are still online-only.
+- The runtime download is about 211 MiB (220,900,964 bytes). The consent dialog states it before anything is fetched.
+- The online micropip path now loads micropip explicitly before installing seaborn, openpyxl or a local wheel.
+- The Xvfb verification script covers Black, mypy, the sidebar panels, packages scrolled to Black/mypy, desktop `isMobile=false` and phone `isMobile=true`.
+
+### Fixed
+
+- Unpacking the formatter wheels no longer leaves `site`, `path`, `archive` or `_codebat_wheel_paths` in the user's globals.
+- Formatting and type checking no longer fall back to an online install when the wheel is missing.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 297 unit tests in 25 files, production build. `main.js` is 4,073,406 bytes, under the 5 MB target.
+- Offline proof: Obsidian 1.15.1 was restarted with `--host-resolver-rules="MAP * ~NOTFOUND"` and the runtime was ready from the cache after 10 seconds. Black formatted `def add( a,b ):` to `def add(a, b):`, and mypy reported `Argument 1 to "double" has incompatible type "str"; expected "int"` in the Problems panel. Neither the format nor the type check made a network request.
+- Full in-app Xvfb run at 1280×800 with `isMobile=false`: `pd.read_csv` read 30 rows, scikit-learn `LogisticRegression` fitted with accuracy 1.0, one matplotlib figure rendered, the Data panel showed 30 rows × 5 columns, the Variables panel showed the live frame, the Debugger paused at line 15 with a call stack and locals, and pytest reported 1 passed and 1 failed. The Packages panel showed a 211 MB runtime cache and Black/mypy as offline.
+- Phone pass at 390×844 with `isMobile=true`: the pane was 346 px wide, the sidebar was hidden, and the editor, output tabs and breakpoint were usable. Screenshots are in `docs/screenshots/0.3.1/`.
+- Console capture contains only Obsidian's developer-console banner and a monospace font warning; there are no exceptions.
+
 ## 0.3.0 — 2026-12-11
 
 A Python and machine-learning workbench, not only an editor with a runtime.

@@ -96,6 +96,22 @@ export const ML_PACKAGES: PackageSpec[] = [
 		version: "8.1.1",
 	},
 	{
+		name: "black",
+		importName: "black",
+		summary: "Format Python the way PyCharm's Black plugin does.",
+		support: "bundled",
+		version: "24.4.2",
+		sizeBytes: 205925,
+	},
+	{
+		name: "mypy",
+		importName: "mypy",
+		summary: "Static type checking.",
+		support: "bundled",
+		version: "1.9.0",
+		sizeBytes: 30276316,
+	},
+	{
 		name: "seaborn",
 		importName: "seaborn",
 		summary: "Statistical plots on top of matplotlib.",
@@ -110,20 +126,6 @@ export const ML_PACKAGES: PackageSpec[] = [
 		support: "online",
 		version: "3.1.5",
 		reason: "Not in the Pyodide index. A pure-Python wheel installed with micropip when you need Excel files.",
-	},
-	{
-		name: "black",
-		importName: "black",
-		summary: "Format Python the way PyCharm's Black plugin does.",
-		support: "online",
-		reason: "Pure Python, so it runs in WebAssembly, but its wheel is not part of the offline runtime. CodeBat installs it with micropip on first use; it must be installed again after a restart.",
-	},
-	{
-		name: "mypy",
-		importName: "mypy",
-		summary: "Static type checking.",
-		support: "online",
-		reason: "Pure Python and it does run in WebAssembly. The wheel is installed with micropip on first use; it is not in the offline runtime and is installed again after a restart.",
 	},
 ];
 

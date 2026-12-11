@@ -15,7 +15,7 @@ import {
 } from "../src/ide/packages";
 
 describe("package catalogue", () => {
-	it("keeps the ML stack bundled and the extras online", () => {
+	it("keeps the ML stack, Black and mypy bundled; the other extras online", () => {
 		expect(ML_PACKAGES.map((spec) => spec.name)).toEqual([
 			"numpy",
 			"pandas",
@@ -26,10 +26,10 @@ describe("package catalogue", () => {
 			"sympy",
 			"pillow",
 			"pytest",
-			"seaborn",
-			"openpyxl",
 			"black",
 			"mypy",
+			"seaborn",
+			"openpyxl",
 		]);
 		expect(BUNDLED_PACKAGE_NAMES).toEqual([
 			"numpy",
@@ -41,8 +41,12 @@ describe("package catalogue", () => {
 			"sympy",
 			"pillow",
 			"pytest",
+			"black",
+			"mypy",
 		]);
 		expect(BUNDLED_PACKAGE_NAMES).not.toContain("seaborn");
+		expect(ML_PACKAGES.find((spec) => spec.name === "black")?.support).toBe("bundled");
+		expect(ML_PACKAGES.find((spec) => spec.name === "mypy")?.support).toBe("bundled");
 		expect(ML_PACKAGES.find((spec) => spec.name === "seaborn")?.support).toBe("online");
 		expect(ML_PACKAGES.find((spec) => spec.name === "seaborn")?.reason).toContain("micropip");
 	});
@@ -98,7 +102,8 @@ describe("buildPackageRows", () => {
 	it("falls back to the catalogue version when nothing is installed", () => {
 		const rows = buildPackageRows(ML_PACKAGES, [], []);
 		expect(rows.find((row) => row.name === "numpy")?.installedVersion).toBe("1.26.4");
-		expect(rows.find((row) => row.name === "black")?.installedVersion).toBeNull();
+		expect(rows.find((row) => row.name === "black")?.installedVersion).toBe("24.4.2");
+		expect(rows.find((row) => row.name === "seaborn")?.installedVersion).toBe("0.13.2");
 		expect(rows.find((row) => row.name === "numpy")?.installed).toBe(false);
 	});
 

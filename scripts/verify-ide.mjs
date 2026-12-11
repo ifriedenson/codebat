@@ -1,5 +1,5 @@
 /**
- * Drives the 0.3.0 workbench in a real Obsidian window over CDP.
+ * Drives the 0.3.1 workbench in a real Obsidian window over CDP.
  *
  * Preconditions: Obsidian is running with --remote-debugging-port=9222, the
  * test vault is open, and this plugin is installed and trusted. See
@@ -8,6 +8,7 @@
  * It proves, against the real app:
  *   - the runtime installs and Python starts
  *   - a CSV is loaded, a scikit-learn model is fitted and a figure is drawn
+ *   - Black formats a file and mypy reports a type error, with no network
  *   - the package panel lists versions and sizes
  *   - the data panel shows shape, columns and rows
  *   - the debugger stops at a breakpoint with a call stack and locals
@@ -20,7 +21,7 @@ import path from "node:path";
 import WebSocket from "ws";
 
 const PORT = Number(process.env.CDP_PORT ?? 9222);
-const OUT = process.env.CODEBAT_OUT ?? "docs/screenshots/0.3.0";
+const OUT = process.env.CODEBAT_OUT ?? "docs/screenshots/0.3.1";
 const transcript = [];
 const started = Date.now();
 
@@ -147,6 +148,36 @@ async function click(selector) {
 	if (!clicked) throw new Error(`Nothing matched ${selector}`);
 }
 
+async function clearDraft(path) {
+	await evaluate(`(() => {
+		const view = window.app.workspace.getLeavesOfType('codebat-view').at(-1).view;
+		view.plugin.setDraft(${JSON.stringify(path)}, null);
+		return true;
+	})()`);
+}
+
+async function setTreeVisible(visible) {
+	const changed = await evaluate(`(() => {
+		const view = window.app.workspace.getLeavesOfType('codebat-view').at(-1).view;
+		const root = view.containerEl.querySelector('.codebat-root');
+		if (!root) return false;
+		const hidden = root.classList.contains('is-tree-hidden');
+		if (hidden === !${visible}) return false;
+		root.querySelector('button[aria-label="Toggle the file list"]')?.click();
+		return true;
+	})()`);
+	log(`${visible ? 'showing' : 'hiding'} the CodeBat sidebar${changed ? '' : ' (already correct)'}`);
+}
+
+async function writeText(path, text) {
+	await evaluate(`(async () => {
+		const file = app.vault.getAbstractFileByPath(${JSON.stringify(path)});
+		if (file) await app.vault.modify(file, ${JSON.stringify(text)});
+		else await app.vault.create(${JSON.stringify(path)}, ${JSON.stringify(text)});
+		return true;
+	})()`);
+}
+
 const report = { steps: [], console: consoleLines };
 
 try {
@@ -159,6 +190,9 @@ try {
 		mobile: false,
 	});
 	log(`viewport: ${await evaluate("window.innerWidth + 'x' + window.innerHeight")}`);
+	const desktopMobile = await evaluate("app.isMobile");
+	if (desktopMobile !== false) throw new Error(`Desktop app.isMobile is ${desktopMobile}, not false.`);
+	log("desktop app.isMobile=false");
 
 	await waitFor("workspace ready", "Boolean(window.app && window.app.workspace && window.app.vault)");
 	await waitFor("vault open", "window.app.vault.getFiles().length > 0");
@@ -212,8 +246,58 @@ try {
 	);
 	log(`runtime status: ${runtimeLabel}`);
 	report.runtime = runtimeLabel;
+	await setTreeVisible(true);
+
+	log("checking Black and mypy from the offline cache");
+	await waitFor("Monaco mounted", "Boolean(document.querySelector('.codebat-editor .monaco-editor'))");
+	await writeText("ml/format_sample.py", "def add( a,b ):\n    return a+b\n");
+	await clearDraft("ml/format_sample.py");
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.openFile("ml/format_sample.py", { force: true })`,
+	);
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.ideContext().format()`,
+	);
+	const formatted = await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.activeText()`,
+	);
+	log(`Black result: ${JSON.stringify(formatted)}`);
+	if (formatted !== "def add(a, b):\n    return a + b\n") throw new Error("Black did not format the sample.");
+	await evaluate(`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.save()`);
+	await screenshot("format-1280.png");
+	report.format = formatted;
+
+	await writeText(
+		"ml/type_sample.py",
+		'def double(value: int) -> int:\n    return value * 2\n\ndouble("text")\n',
+	);
+	await clearDraft("ml/type_sample.py");
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.openFile("ml/type_sample.py", { force: true })`,
+	);
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.ideContext().typeCheck()`,
+	);
+	const mypy = await evaluate(`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.ideContext().state.diagnostics`);
+	log(`mypy diagnostics: ${JSON.stringify(mypy)}`);
+	if (!Array.isArray(mypy) || !mypy.some((item) => item.severity === 'error' && /incompatible type/.test(item.message))) {
+		throw new Error("mypy did not report the type error.");
+	}
+	report.mypy = mypy;
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.ideContext().setTool("problems")`,
+	);
+	await waitFor(
+		"mypy in the Problems panel",
+		`(document.querySelector('.codebat-tool-content')?.innerText ?? '').includes('incompatible type')`,
+	);
+	await screenshot("mypy-1280.png");
+	await evaluate(
+		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.ideContext().setTool("files")`,
+	);
 
 	log("opening ml/train.py");
+	await clearDraft("ml/train.py");
 	await evaluate(
 		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.openFile("ml/train.py", { force: true })`,
 	);
@@ -272,6 +356,30 @@ try {
 	);
 	log(`packages: ${packagesText.replace(/\s+/g, " ").slice(0, 300)}`);
 	await screenshot("packages-1280.png");
+	await evaluate(`(() => {
+		const row = [...document.querySelectorAll('.codebat-package')]
+			.find((entry) => (entry.textContent || '').includes('Black'));
+		row?.scrollIntoView({ block: 'center' });
+		return Boolean(row);
+	})()`);
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	const formatterRows = await evaluate(`[...document.querySelectorAll('.codebat-package')]
+		.filter((row) => /Black|mypy/.test(row.textContent || ''))
+		.map((row) => (row.textContent || '').replace(/\\s+/g, ' ').trim())
+		.join(' | ')`);
+	log(`formatter rows: ${formatterRows}`);
+	if (!/black\s*24\.4\.2/i.test(formatterRows) || !/mypy\s*1\.9\.0/i.test(formatterRows) || !/offline/i.test(formatterRows)) {
+		throw new Error("The Packages panel does not show Black and mypy as offline.");
+	}
+	await screenshot("packages-offline-1280.png");
+	await evaluate(`(() => {
+		const row = [...document.querySelectorAll('.codebat-package')]
+			.find((entry) => (entry.textContent || '').includes('mypy'));
+		row?.scrollIntoView({ block: 'center' });
+		return Boolean(row);
+	})()`);
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	await screenshot("packages-mypy-1280.png");
 
 	log("opening the data panel");
 	await evaluate(
@@ -342,6 +450,7 @@ try {
 	await screenshot("debugger-1280.png");
 
 	log("running pytest on ml/test_train.py");
+	await clearDraft("ml/test_train.py");
 	await evaluate(
 		`window.app.workspace.getLeavesOfType('codebat-view').at(-1).view.openFile("ml/test_train.py", { force: true })`,
 	);
@@ -356,6 +465,7 @@ try {
 	await screenshot("pytest-1280.png");
 
 	log("rendering the pane at 390 px with mobile emulation");
+	await setTreeVisible(false);
 	await send("Emulation.setDeviceMetricsOverride", {
 		width: 390,
 		height: 844,
@@ -375,13 +485,24 @@ try {
 		20_000,
 	);
 	await evaluate(`(async () => {
+		app.isMobile = true;
+		window.dispatchEvent(new Event('resize'));
+		window.app.workspace.trigger('layout-change');
+		return true;
+	})()`);
+	const phoneMobile = await evaluate("app.isMobile");
+	if (phoneMobile !== true) throw new Error(`Phone app.isMobile is ${phoneMobile}, not true.`);
+	log("phone app.isMobile=true");
+	await clearDraft("ml/train.py");
+	await evaluate(`(async () => {
 		const view = window.app.workspace.getLeavesOfType('codebat-view').at(-1).view;
 		await view.openFile('ml/train.py', { force: true });
 		view.ideContext().setBottom('output');
 		view.ideContext().setTool('files');
 		return true;
 	})()`);
-	await new Promise((resolve) => setTimeout(resolve, 1500));
+	await new Promise((resolve) => setTimeout(resolve, 5000));
+	report.phoneMobile = phoneMobile;
 	log(`mobile viewport: ${await evaluate("window.innerWidth + 'x' + window.innerHeight")}`);
 	log(`mobile pane width: ${await evaluate("Math.round(document.querySelectorAll('.codebat-root')[document.querySelectorAll('.codebat-root').length - 1].getBoundingClientRect().width)")}`);
 	await screenshot("mobile-390.png");

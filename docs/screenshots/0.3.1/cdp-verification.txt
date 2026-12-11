@@ -1,0 +1,70 @@
+[0.1s] viewport: 1280x800
+[0.1s] desktop app.isMobile=false
+[0.1s] ok: workspace ready
+[0.1s] ok: vault open
+[0.1s] ok: codebat plugin loaded
+[0.1s] vault files: notes/scratch.md, ml/type_sample.py, ml/train.py, ml/test_train.py, ml/format_sample.py, ml/data.csv, hello.py, data.csv
+[0.1s] reusing 6 open CodeBat view
+[0.1s] ok: CodeBat pane visible
+[0.1s] ok: CodeBat view object
+[0.1s] runtime already cached and ready
+[0.1s] runtime status: 3.12.1 · Pyodide 0.26.4
+[0.1s] showing the CodeBat sidebar (already correct)
+[0.1s] checking Black and mypy from the offline cache
+[0.1s] ok: Monaco mounted
+[0.1s] Black result: "def add(a, b):\n    return a + b\n"
+[0.2s] screenshot written to docs/screenshots/0.3.1/format-1280.png
+[2.1s] mypy diagnostics: [{"line":4,"column":8,"endLine":4,"endColumn":9,"severity":"error","code":"mypy","message":"Argument 1 to \"double\" has incompatible type \"str\"; expected \"int\"  [arg-type]"}]
+[2.2s] ok: mypy in the Problems panel
+[2.2s] screenshot written to docs/screenshots/0.3.1/mypy-1280.png
+[2.2s] opening ml/train.py
+[2.2s] ok: Monaco mounted
+[2.2s] ok: train.py in the editor
+[2.2s] running the ML script
+[2.6s] ok: run finished
+[2.6s] ---- output ----
+[2.6s]   ▶ train.py
+[2.6s]   — Environment
+[2.6s]   — File
+[2.6s]   rows 30 columns ['sepal_length', 'sepal_width', 'petal_length', 'petal_width', 'species']
+[2.6s]   accuracy 1.0
+[2.6s]   <codebat>:24: UserWarning: Matplotlib is currently using agg, which is a non-GUI backend, so cannot show the figure.
+[2.6s]   Done in 213 ms
+[2.6s] ----------------
+[2.6s] matplotlib figures rendered: 1
+[2.9s] screenshot written to docs/screenshots/0.3.1/ml-run-1280.png
+[2.9s] opening the packages panel
+[2.9s] ok: package rows
+[2.9s] ok: package versions
+[2.9s] packages: PACKAGES Refresh Install wheel… Runtime cache 211 MB · wheels in memory 57.8 MB numpy 1.26.4 OFFLINE KEPT Arrays and numerical work. loaded Stop keeping pandas 2.2.0 OFFLINE KEPT Tables, CSV and time series. loaded Stop keeping matplotlib 3.5.2 OFFLINE KEPT Plots drawn as PNG in the pane. loaded Sto
+[3.0s] screenshot written to docs/screenshots/0.3.1/packages-1280.png
+[3.3s] formatter rows: black24.4.2offlineFormat Python the way PyCharm's Black plugin does.LoadKeep | mypy1.9.0offlineStatic type checking.LoadKeep
+[3.4s] screenshot written to docs/screenshots/0.3.1/packages-offline-1280.png
+[3.7s] screenshot written to docs/screenshots/0.3.1/packages-mypy-1280.png
+[3.7s] opening the data panel
+[3.7s] ok: dataset table
+[3.7s] data: DATA data.csv ml/data.csv Preview data.csv · 30 rows × 5 columns sepal_length sepal_width petal_length petal_width species 4.9 3.2 1.5 0.1 setosa 5 3.3 1.2 0.2 setosa 4.6 3.4 1.2 0.1 setosa 4.9 3.6 1.2 0.1 setosa 5.1 3.7 1.4 0.2 setosa 5.4 3.1 1.5 0.2 setosa 4
+[3.8s] screenshot written to docs/screenshots/0.3.1/data-1280.png
+[3.8s] showing the variables panel
+[4.1s] ok: variable rows
+[4.2s] ok: the frame row
+[4.2s] variables: VARIABLES live in the Python interpreter Refresh features DataFrame sepal_length sepal_width petal_length petal_width 0 4.9 3.2 1.5 0.1 1 5.0 3.3 1.2 0.2 2 … sepal_length float64 [4.9, 5.0, 4.6] sepal_width float64 [3.2, 3.3, 3.4] petal_length float64 [1.5, 1.2, 1.2] petal_width float64 [0.1, 0.2, 0
+[4.5s] ok: dataframe table
+[4.5s] screenshot written to docs/screenshots/0.3.1/variables-1280.png
+[4.5s] setting a breakpoint and debugging
+[4.5s] breakpoints: [15]
+[6.1s] ok: debugger controls
+[6.1s] ok: paused at the breakpoint
+[6.1s] debugger: DEBUGGER recorded run Debug the file Continue Step over Step into Step out 11/20 line 15 <module> line CALL STACK <module> line 15 VARIABLES AT THIS STEP LogisticRegression type <class 'sklearn.linear_model._logistic.LogisticRegression'> train_test_split function <function train_test_split at 0xa217138> frame DataFrame sepal_length sepal_width petal_length p
+[6.1s] screenshot written to docs/screenshots/0.3.1/debugger-1280.png
+[6.1s] running pytest on ml/test_train.py
+[7.0s] ok: pytest failure
+[7.0s] pytest: TESTS Run tests pytest runs inside the offline runtime. Click a failure to jump to its line. 1 passed · 1 failed · 0.64 s test_shape 2 ms test_accuracy 1 ms test_train.py:10: in test_accuracy assert 0.9 < 0.5 E assert 0.9 < 0.5
+[7.0s] screenshot written to docs/screenshots/0.3.1/pytest-1280.png
+[7.0s] rendering the pane at 390 px with mobile emulation
+[7.0s] hiding the CodeBat sidebar
+[7.1s] ok: a full-width mobile CodeBat tab
+[7.1s] phone app.isMobile=true
+[12.2s] mobile viewport: 390x844
+[12.2s] mobile pane width: 346
+[12.2s] screenshot written to docs/screenshots/0.3.1/mobile-390.png

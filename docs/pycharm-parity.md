@@ -1,10 +1,10 @@
 # CodeBat and PyCharm: feature parity for machine learning
 
-This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.3.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
+This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.3.1 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
 
-Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.3.0, **later** = possible but not built, **never** = conflicts with the rules.
+Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.3.1, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.3.1; **Partial** is a stated limit, not an open item.
 
-| PyCharm feature | CodeBat 0.3.0 | Plan | Reason |
+| PyCharm feature | CodeBat 0.3.1 | Plan | Reason |
 | --- | --- | --- | --- |
 | Monaco-class editor, Python highlighting | Yes | now | Monaco 0.52 is bundled in `main.js`. |
 | Split editor | Yes | now | A second Monaco pane on the same file, side by side. |
@@ -27,8 +27,8 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | Inspections: undefined, unused, shadowing | Yes | now | Offline linter with quick fixes. |
 | Full PyCharm inspection set | Partial | later | 800+ inspections are a project of their own. |
 | PEP 8 style checks | Partial | now | Line length, trailing whitespace, tabs, `== None`, bare `except`, comma spacing, blank lines. |
-| Black formatting | Partial | now | Runs Python `black` in WebAssembly. The wheel is installed with micropip on first use, so that first use needs a network connection; after a restart it is installed again. |
-| mypy type checking | Partial | now | Same install rule as Black. Errors appear in the Problems panel. |
+| Black formatting | Yes | now | Black 24.4.2 is in the offline runtime. Its pure-Python wheel and dependencies are unpacked into a private site folder on first use, with no network. |
+| mypy type checking | Yes | now | mypy 1.9.0 and its two pure dependencies are in the offline runtime. It loads from the cache on first use; errors appear in the Problems panel. |
 | pytest: run a file or folder, click a failure | Yes | now | pytest 8.1.1 ships in the offline runtime. Pass/fail counts, durations and the failure text; click to jump to the line. |
 | Test coverage report | Partial | later | `coverage.py` can run from the Python console; there is no coverage view. |
 | Extract variable / extract function | Yes | now | Text edits with a preview; free names become parameters. |
@@ -56,16 +56,16 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | TODO panel | Yes | now | TODO, FIXME, HACK, XXX and NOTE in Python and JavaScript comments across the vault. |
 | Bookmarks | Yes | now | Stored with the vault; add, remove, jump. |
 | Keyboard shortcuts like PyCharm's | Partial | now | The ones that do not clash with the app: Ctrl+Enter, Shift+Enter, Ctrl+Shift+Enter, Ctrl+S, Ctrl+Alt+L (format), Ctrl+Alt+D (debug), Ctrl+Shift+F (search). Listed in the Shortcuts dialog. |
-| File templates and live templates | Cannot | later | Not in 0.3.0; snippets would need Monaco snippet support and a template UI. |
+| File templates and live templates | Cannot | later | Not in 0.3.1; snippets would need Monaco snippet support and a template UI. |
 | Local history | Cannot | later | Obsidian keeps its own file history; CodeBat does not duplicate it. |
 | SSH terminal, port forwarding, deployment | Cannot | never | No network stack beyond the app. |
 | Settings sync and IDE-wide settings | Partial | now | Editor size, tab size, wrap, format length and runtime location in CodeBat settings. |
 
 ## Packages that work, and how
 
-Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0 and pytest 8.1.1, with their dependencies. They load from the same cache when a script imports them.
+Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0, pytest 8.1.1, Black 24.4.2 and mypy 1.9.0, with their dependencies. They load from the same cache when a script imports them. Black and mypy are extra cached wheels, not part of the Pyodide lock, but they need no network: their wheels are unpacked from the cache into a private site folder. The one-time runtime is about 211 MiB (220,900,964 bytes).
 
-Installed with micropip while online, then usable until Python restarts: seaborn, openpyxl, black and mypy. SeaBorn and openpyxl are pure Python; Black and mypy are pure Python too. They are not part of the Pyodide build, so CodeBat cannot put them in the one-time offline download. After a restart, install them again.
+Installed with micropip while online, then usable until Python restarts: seaborn and openpyxl. Both are pure Python. They are not in the runtime download; the Packages panel says so.
 
 Cannot work: PyTorch, TensorFlow, XGBoost, LightGBM, CatBoost, pyarrow/fastparquet and any package that needs a compiler, a GPU or native code. The Packages panel shows each with the reason and no install button.
 

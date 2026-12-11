@@ -13,6 +13,7 @@
  */
 import { BASE_PACKAGES, VIRTUAL_RUNTIME_BASE } from "../constants";
 import { KERNEL_SOURCE } from "../py/kernel";
+import { OFFLINE_WHEELS, type OfflineWheel } from "./offlineWheels";
 
 interface WorkerScope {
 	postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -62,6 +63,10 @@ interface PyodideApi {
 		get(name: string): unknown;
 		set(name: string, value: unknown): void;
 	};
+	FS: {
+		mkdirTree(path: string): void;
+		writeFile(path: string, data: Uint8Array): void;
+	};
 }
 
 interface PythonCallable {
@@ -109,6 +114,8 @@ let pyodide: PyodideApi | null = null;
 let runSource: PythonCallable | null = null;
 let listFigures: PythonCallable | null = null;
 let busy = false;
+let blackInstalled = false;
+let mypyDepsInstalled = false;
 const loadedPackages = new Set<string>();
 
 function post(message: unknown): void {
@@ -212,6 +219,70 @@ async function loadFromImports(code: string): Promise<void> {
 		// An import of the user's own module is not a package. The import
 		// statement itself will fail with Python's own message if it is wrong.
 	}
+}
+
+/**
+ * Pure-Python wheels are unzipped into a private site folder and that folder
+ * is added to sys.path. It needs no installer, no dependency resolver and no
+ * network; importlib.metadata still sees the .dist-info records.
+ */
+async function installPureWheels(wheels: readonly OfflineWheel[]): Promise<void> {
+	if (!pyodide) throw new Error("Python is not running.");
+	const missing = wheels.filter((wheel) => !filesByName.has(wheel.fileName));
+	if (missing.length > 0) {
+		throw new Error("The runtime cache is missing a formatter wheel. Set up the runtime again.");
+	}
+
+	const directory = "/tmp/codebat-offline-wheels";
+	try {
+		pyodide.FS.mkdirTree(directory);
+	} catch {
+		// already there from an earlier install in this worker
+	}
+	for (const wheel of wheels) {
+		const bytes = filesByName.get(wheel.fileName);
+		if (bytes) pyodide.FS.writeFile(`${directory}/${wheel.fileName}`, bytes);
+	}
+	pyodide.globals.set(
+		"_codebat_wheel_paths",
+		wheels.map((wheel) => `${directory}/${wheel.fileName}`),
+	);
+	await pyodide.runPythonAsync(`def _codebat_unpack(paths):
+    import os, sys, zipfile
+    site = "${directory}/site"
+    os.makedirs(site, exist_ok=True)
+    for path in paths:
+        with zipfile.ZipFile(path) as archive:
+            archive.extractall(site)
+    if site not in sys.path:
+        sys.path.insert(0, site)
+_codebat_unpack(list(_codebat_wheel_paths))
+del _codebat_unpack
+del _codebat_wheel_paths
+`);
+}
+
+async function installBlack(): Promise<void> {
+	if (blackInstalled) return;
+	if (!pyodide) throw new Error("Python is not running.");
+	if (!loadedPackages.has("click")) {
+		await pyodide.loadPackage(["click"], {
+			messageCallback: (text: string) => post({ type: "status", message: text }),
+		});
+		loadedPackages.add("click");
+	}
+	await installPureWheels(OFFLINE_WHEELS);
+	blackInstalled = true;
+}
+
+async function installMypyDeps(): Promise<void> {
+	if (mypyDepsInstalled) return;
+	await installPureWheels(
+		OFFLINE_WHEELS.filter(
+			(wheel) => wheel.name === "typing_extensions" || wheel.name === "mypy_extensions",
+		),
+	);
+	mypyDepsInstalled = true;
 }
 
 async function initialise(message: InitMessage): Promise<void> {
@@ -357,12 +428,24 @@ async function callRequest(message: CallMessage): Promise<void> {
 						(item): item is string => typeof item === "string",
 					))
 				: [];
-			const extra = names.filter((name) => !loadedPackages.has(name));
+			const lockNames = names.filter((name) => name !== "black" && name !== "mypy");
+			const extra = lockNames.filter((name) => !loadedPackages.has(name));
 			if (extra.length > 0) {
 				await pyodide.loadPackage(extra, {
 					messageCallback: (text: string) => post({ type: "status", message: text }),
 				});
 				for (const name of extra) loadedPackages.add(name);
+			}
+			if (names.includes("mypy") && !loadedPackages.has("mypy")) {
+				await installMypyDeps();
+				await pyodide.loadPackage(["mypy"], {
+					messageCallback: (text: string) => post({ type: "status", message: text }),
+				});
+				loadedPackages.add("mypy");
+			}
+			if (names.includes("black")) {
+				await installBlack();
+				loadedPackages.add("black");
 			}
 			reply({ ok: true, value: JSON.stringify({ loaded: names }) });
 			return;

@@ -88,10 +88,11 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "release $TAG already exists"
           else
+            test -f "docs/release-notes/$TAG.md" || { echo "missing docs/release-notes/$TAG.md"; exit 1; }
             jq -n \
               --arg tag "$TAG" \
               --arg name "CodeBat $TAG" \
-              --arg body "CodeBat $TAG. See CHANGELOG.md for what changed. Assets: main.js, manifest.json, styles.css and SHA256SUMS." \
+              --rawfile body "docs/release-notes/$TAG.md" \
               '{tag_name: $tag, name: $name, body: $body, draft: false, prerelease: false}' \
               > release.json
             gh api --method POST "repos/${GITHUB_REPOSITORY}/releases" --input release.json
