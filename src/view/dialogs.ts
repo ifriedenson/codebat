@@ -76,6 +76,92 @@ export function openShortcutsDialog(ctx: IdeContext): void {
 	modal.open();
 }
 
+export function openCommitDialog(ctx: IdeContext): void {
+	const modal = new Modal(ctx.app);
+	const { contentEl } = modal;
+	contentEl.addClass("codebat-modal");
+	contentEl.addClass("codebat-git-modal");
+	new Setting(contentEl).setName("Commit to the vault repository").setHeading();
+	contentEl.createEl("p", {
+		cls: "codebat-modal-muted",
+		text: "CodeBat writes one local commit. It does not stage anything else and it does not push.",
+	});
+
+	const status = contentEl.createDiv({ cls: "codebat-panel-note", text: "Reading the changes…" });
+	const list = contentEl.createDiv({ cls: "codebat-git-changes" });
+	const message = contentEl.createEl("input", {
+		type: "text",
+		cls: "codebat-modal-input",
+	});
+	message.placeholder = "Commit message";
+	const name = contentEl.createEl("input", { type: "text", cls: "codebat-modal-input" });
+	name.placeholder = "Author name";
+	name.value = ctx.settings.gitAuthorName;
+	const email = contentEl.createEl("input", { type: "email", cls: "codebat-modal-input" });
+	email.placeholder = "Author email";
+	email.value = ctx.settings.gitAuthorEmail;
+
+	const confirm = contentEl.createEl("label", { cls: "codebat-git-confirm" });
+	const checkbox = confirm.createEl("input", { type: "checkbox" });
+	confirm.appendText(" I understand this writes a local commit and does not push.");
+
+	const buttons = buttonRow(contentEl);
+	const cancel = buttons.createEl("button", { text: "Cancel" });
+	cancel.addEventListener("click", () => modal.close());
+	const commit = buttons.createEl("button", { text: "Commit locally", cls: "mod-cta" });
+	commit.disabled = true;
+	let changes = 0;
+
+	void (async () => {
+		try {
+			const preview = await ctx.gitPreview();
+			changes = preview.preview.changes.length;
+			status.setText(
+				changes === 0
+					? "No changes to commit."
+					: `${changes} change${changes === 1 ? "" : "s"} on ${preview.preview.branch}.`,
+			);
+			for (const change of preview.preview.changes) {
+				const row = list.createDiv({ cls: "codebat-git-change" });
+				row.createSpan({ cls: `codebat-git-state is-${change.state}`, text: change.state[0].toUpperCase() });
+				row.createSpan({ text: change.path });
+			}
+			commit.disabled = changes === 0 || !checkbox.checked;
+		} catch (error) {
+			changes = 0;
+			status.setText(error instanceof Error ? error.message : String(error));
+		}
+	})();
+
+	checkbox.addEventListener("change", () => {
+		commit.disabled = changes === 0 || !checkbox.checked;
+	});
+	commit.addEventListener("click", () => {
+		void (async () => {
+			commit.disabled = true;
+			cancel.disabled = true;
+			try {
+				const result = await ctx.commitGit({
+					message: message.value,
+					authorName: name.value,
+					authorEmail: email.value,
+				});
+				ctx.settings.gitAuthorName = name.value.trim();
+				ctx.settings.gitAuthorEmail = email.value.trim();
+				await ctx.saveSettings();
+				new Notice(`Committed ${result.sha.slice(0, 8)} on ${result.branch}. Nothing was pushed.`);
+				modal.close();
+			} catch (error) {
+				new Notice(`Commit failed: ${error instanceof Error ? error.message : String(error)}`);
+				commit.disabled = false;
+				cancel.disabled = false;
+			}
+		})();
+	});
+	modal.open();
+	window.setTimeout(() => message.focus(), 30);
+}
+
 export function openSearchDialog(ctx: IdeContext): void {
 	const modal = new Modal(ctx.app);
 	const { contentEl } = modal;

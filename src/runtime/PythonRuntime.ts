@@ -1,6 +1,7 @@
 import pyodideWorkerSource from "virtual:codebat-worker:pyodide";
 import { BASE_PACKAGES } from "../constants";
 import type { RunStep } from "../core/runPlan";
+import type { DebugCommand, DebugEvent } from "../ide/debugger";
 import {
 	RuntimeAssets,
 	type PreparedRuntime,
@@ -27,11 +28,14 @@ export interface RunCallbacks {
 	onImage?: (dataUrl: string) => void;
 	onError?: (message: string, traceback: string | null) => void;
 	onTrace?: (trace: string) => void;
+	onPause?: (event: DebugEvent) => void;
+	onDebugResult?: (result: { stopped?: boolean; error?: string | null }) => void;
 	onDone?: (result: { ok: boolean; stopped: boolean; durationMs: number }) => void;
 }
 
 export interface RunOptions {
 	debug?: boolean;
+	live?: boolean;
 	breakpoints?: number[];
 }
 
@@ -67,6 +71,8 @@ export class PythonRuntime {
 	private pending = new Map<string, PendingCall>();
 	private callChain: Promise<unknown> = Promise.resolve();
 	private listeners = new Set<(snapshot: RuntimeSnapshot) => void>();
+	private debugControl: Int32Array | null = null;
+	private runtimeEpoch = 0;
 	private state: RuntimeSnapshot = {
 		phase: "cold",
 		pythonVersion: null,
@@ -88,6 +94,11 @@ export class PythonRuntime {
 		this.listeners.add(listener);
 		listener(this.snapshot());
 		return () => this.listeners.delete(listener);
+	}
+
+	/** Changes whenever the worker is replaced, so cached vault copies expire. */
+	epoch(): number {
+		return this.runtimeEpoch;
 	}
 
 	private setState(patch: Partial<RuntimeSnapshot>): void {
@@ -115,6 +126,7 @@ export class PythonRuntime {
 	}
 
 	private async start(onProgress?: (update: ProgressUpdate) => void): Promise<void> {
+		this.runtimeEpoch += 1;
 		this.setState({ phase: "preparing", error: null, progress: null, message: "Preparing Python" });
 
 		let prepared: PreparedRuntime;
@@ -223,6 +235,19 @@ export class PythonRuntime {
 			case "trace":
 				this.active?.callbacks.onTrace?.(String(message.trace ?? ""));
 				return;
+			case "debug-pause":
+				this.active?.callbacks.onPause?.(message.event as DebugEvent);
+				return;
+			case "debug-result": {
+				let result: { stopped?: boolean; error?: string | null } = {};
+				try {
+					result = typeof message.result === "string" ? JSON.parse(message.result) : {};
+				} catch {
+					result = {};
+				}
+				this.active?.callbacks.onDebugResult?.(result);
+				return;
+			}
 			case "response": {
 				const requestId = String(message.requestId ?? "");
 				const pending = this.pending.get(requestId);
@@ -243,6 +268,7 @@ export class PythonRuntime {
 			case "done": {
 				const active = this.active;
 				this.active = null;
+				this.debugControl = null;
 				this.setState({ phase: "ready" });
 				active?.callbacks.onDone?.({
 					ok: Boolean(message.ok),
@@ -353,6 +379,8 @@ export class PythonRuntime {
 		}
 
 		const runId = `run-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+		const control = options.live ? new SharedArrayBuffer(16) : undefined;
+		this.debugControl = control ? new Int32Array(control) : null;
 		this.active = { runId, callbacks };
 		this.setState({ phase: "running", message: null });
 		worker.postMessage({
@@ -360,14 +388,33 @@ export class PythonRuntime {
 			runId,
 			steps: steps.map((step) => ({ label: step.label, code: step.code })),
 			debug: options.debug === true,
+			live: options.live === true,
 			breakpoints: options.debug ? (options.breakpoints ?? []) : [],
+			control,
 		});
+	}
+
+	/** Send a step command to the blocked worker. */
+	debugCommand(command: DebugCommand): void {
+		const control = this.debugControl;
+		if (!control) return;
+		const commands: Record<DebugCommand, number> = {
+			continue: 0,
+			over: 1,
+			into: 2,
+			out: 3,
+			stop: 4,
+		};
+		Atomics.store(control, 1, commands[command]);
+		Atomics.store(control, 0, 1);
+		Atomics.notify(control, 0);
 	}
 
 	stop(): void {
 		if (this.state.phase !== "running" && !this.active) return;
 		const active = this.active;
 		this.active = null;
+		this.debugControl = null;
 		this.rejectPending("Python was stopped.");
 		this.disposeWorker();
 		this.setState({ phase: "stopped", message: null, error: null });
@@ -392,6 +439,7 @@ export class PythonRuntime {
 	}
 
 	private disposeWorker(): void {
+		this.debugControl = null;
 		if (this.worker) {
 			this.worker.onmessage = null;
 			this.worker.onerror = null;

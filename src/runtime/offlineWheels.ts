@@ -49,7 +49,40 @@ export const OFFLINE_WHEELS: readonly OfflineWheel[] = [
 		sha256: "d36ed1124bb81b32f8614555b34cc4259c3fbc7eec17870e8ff8ded335b58d8c",
 		bytes: 205925,
 	},
+	{
+		name: "seaborn",
+		fileName: "seaborn-0.13.2-py3-none-any.whl",
+		url: "https://files.pythonhosted.org/packages/83/11/00d3c3dfc25ad54e731d91449895a79e4bf2384dc3ac01809010ba88f6d5/seaborn-0.13.2-py3-none-any.whl",
+		sha256: "636f8336facf092165e27924f223d3c62ca560b1f2bb5dff7ab7fad265361987",
+		bytes: 294914,
+	},
+	{
+		name: "openpyxl",
+		fileName: "openpyxl-3.1.5-py2.py3-none-any.whl",
+		url: "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl",
+		sha256: "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2",
+		bytes: 250910,
+	},
+	{
+		name: "et_xmlfile",
+		fileName: "et_xmlfile-2.0.0-py3-none-any.whl",
+		url: "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl",
+		sha256: "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa",
+		bytes: 18059,
+	},
 ];
+
+/** Black's wheels plus its pure-Python dependencies. */
+export const BLACK_WHEELS = OFFLINE_WHEELS.filter((wheel) =>
+	["typing_extensions", "mypy_extensions", "pathspec", "platformdirs", "black"].includes(
+		wheel.name,
+	),
+);
+
+/** The optional data and plotting wheels. */
+export const EXTRA_WHEELS = OFFLINE_WHEELS.filter((wheel) =>
+	["seaborn", "openpyxl", "et_xmlfile"].includes(wheel.name),
+);
 
 export const OFFLINE_WHEEL_NAMES: readonly string[] = OFFLINE_WHEELS.map(
 	(wheel) => wheel.fileName,

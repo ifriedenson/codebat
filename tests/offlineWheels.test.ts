@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isSafeRuntimeFileName } from "../src/core/runtimePlan";
 import {
+	BLACK_WHEELS,
+	EXTRA_WHEELS,
 	OFFLINE_WHEEL_BYTES,
 	OFFLINE_WHEEL_NAMES,
 	OFFLINE_WHEELS,
@@ -22,15 +24,20 @@ describe("offline Black wheels", () => {
 	});
 
 	it("installs dependencies before Black", () => {
-		expect(OFFLINE_WHEELS[OFFLINE_WHEELS.length - 1].name).toBe("black");
+		expect(BLACK_WHEELS[BLACK_WHEELS.length - 1].name).toBe("black");
 		expect(OFFLINE_WHEEL_NAMES).toContain("pathspec-0.12.1-py3-none-any.whl");
 		expect(OFFLINE_WHEEL_NAMES).toContain("platformdirs-4.2.2-py3-none-any.whl");
 		expect(OFFLINE_WHEEL_NAMES).toContain("mypy_extensions-1.0.0-py3-none-any.whl");
 		expect(OFFLINE_WHEEL_NAMES).toContain("typing_extensions-4.12.2-py3-none-any.whl");
+		expect(EXTRA_WHEELS.map((wheel) => wheel.name)).toEqual([
+			"seaborn",
+			"openpyxl",
+			"et_xmlfile",
+		]);
 	});
 
 	it("matches the sizes the consent dialog adds up", () => {
-		expect(OFFLINE_WHEEL_BYTES).toBe(297_395);
+		expect(OFFLINE_WHEEL_BYTES).toBe(861_278);
 		expect(OFFLINE_WHEEL_BYTES).toBe(
 			OFFLINE_WHEELS.reduce((sum, wheel) => sum + wheel.bytes, 0),
 		);

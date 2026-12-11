@@ -1,11 +1,9 @@
 /**
- * The debugger steps through a trace that Python recorded during a run.
+ * Debug events come from `sys.settrace` in the Pyodide worker.
  *
- * Pyodide executes on a worker thread with no way to stop it from the UI, so a
- * live pause is not possible in WebAssembly. The worker runs the file with
- * `sys.settrace`, records line events with their call stack and locals, and the
- * panel replays them. Stepping is therefore instant and reliable; the code has
- * already run to completion when the first stop appears.
+ * The live debugger blocks the worker with Atomics.wait while it is paused, so
+ * the UI can step a run that is still executing. The parser also accepts a
+ * recorded trace for older saved sessions.
  */
 
 export interface DebugVariable {
@@ -36,6 +34,7 @@ export interface DebugTrace {
 }
 
 export type StepCommand = "continue" | "over" | "into" | "out";
+export type DebugCommand = StepCommand | "stop";
 
 function asNumber(value: unknown, fallback: number): number {
 	const number = typeof value === "number" ? value : Number(value);

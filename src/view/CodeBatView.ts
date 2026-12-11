@@ -516,6 +516,12 @@ export class CodeBatView extends ItemView {
 				.setIcon("shield-check")
 				.onClick(() => void this.ide?.typeCheck()),
 		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Ruff check")
+				.setIcon("scan-search")
+				.onClick(() => void this.ide?.ruffCheck()),
+		);
 		menu.addSeparator();
 		menu.addItem((item) =>
 			item
@@ -948,6 +954,14 @@ export class CodeBatView extends ItemView {
 		if (snapshot.phase === "cold" || snapshot.phase === "error") this.readyHandled = false;
 	}
 
+	refreshRuntimeStatus(): void {
+		this.renderRuntimeState();
+	}
+
+	showSidebar(): void {
+		this.containerEl.querySelector(".codebat-root")?.classList.remove("is-tree-hidden");
+	}
+
 	private renderRuntimeState(): void {
 		if (!this.runtimeStatusEl) return;
 		const snapshot = this.plugin.runtime.snapshot();
@@ -964,8 +978,13 @@ export class CodeBatView extends ItemView {
 				state = "is-busy";
 				break;
 			case "running":
-				label = "Running";
-				state = "is-busy";
+				if (this.ide?.state.debug?.paused) {
+					label = "Paused";
+					state = "is-idle";
+				} else {
+					label = "Running";
+					state = "is-busy";
+				}
 				break;
 			case "stopped":
 				label = "Python stopped";
@@ -1200,6 +1219,10 @@ export class CodeBatView extends ItemView {
 
 	formatCurrent(): void {
 		void this.ide?.format();
+	}
+
+	ruffCheck(): void {
+		void this.ide?.ruffCheck();
 	}
 
 	openSearch(): void {

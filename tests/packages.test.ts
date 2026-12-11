@@ -15,7 +15,7 @@ import {
 } from "../src/ide/packages";
 
 describe("package catalogue", () => {
-	it("keeps the ML stack, Black and mypy bundled; the other extras online", () => {
+	it("keeps the ML stack, Black, mypy, seaborn and openpyxl bundled", () => {
 		expect(ML_PACKAGES.map((spec) => spec.name)).toEqual([
 			"numpy",
 			"pandas",
@@ -43,12 +43,13 @@ describe("package catalogue", () => {
 			"pytest",
 			"black",
 			"mypy",
+			"seaborn",
+			"openpyxl",
 		]);
-		expect(BUNDLED_PACKAGE_NAMES).not.toContain("seaborn");
 		expect(ML_PACKAGES.find((spec) => spec.name === "black")?.support).toBe("bundled");
 		expect(ML_PACKAGES.find((spec) => spec.name === "mypy")?.support).toBe("bundled");
-		expect(ML_PACKAGES.find((spec) => spec.name === "seaborn")?.support).toBe("online");
-		expect(ML_PACKAGES.find((spec) => spec.name === "seaborn")?.reason).toContain("micropip");
+		expect(ML_PACKAGES.find((spec) => spec.name === "seaborn")?.support).toBe("bundled");
+		expect(ML_PACKAGES.find((spec) => spec.name === "openpyxl")?.support).toBe("bundled");
 	});
 
 	it("marks every unsupported package as cannot with a reason", () => {

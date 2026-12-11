@@ -440,6 +440,8 @@
 
 .codebat-figure {
 	max-width: 100%;
+	max-height: 60vh;
+	object-fit: contain;
 	border-radius: 4px;
 	background: #ffffff;
 }
@@ -501,8 +503,8 @@
 }
 
 .codebat-progress-label {
-	font-size: 11px;
-	color: var(--text-faint);
+	font-size: 11.5px;
+	color: var(--text-muted);
 }
 
 /* modals + settings */
@@ -599,6 +601,7 @@
 
 .codebat-tool-content {
 	flex: 1 1 auto;
+	min-width: 0;
 	overflow: auto;
 	padding: 6px 8px 12px;
 }
@@ -805,6 +808,60 @@
 
 /* data */
 
+.codebat-table-scroll {
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.codebat-data-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 4px 0 6px;
+}
+
+.codebat-data-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	padding: 4px 6px;
+	background: var(--background-secondary);
+}
+
+.codebat-data-row {
+	font-size: 10px;
+	color: var(--text-faint);
+	margin-bottom: 2px;
+}
+
+.codebat-data-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.codebat-data-field {
+	min-width: 0;
+	display: flex;
+	justify-content: space-between;
+	gap: 6px;
+	align-items: baseline;
+	font-size: 11px;
+}
+
+.codebat-data-name {
+	color: var(--text-muted);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.codebat-data-value {
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	text-align: right;
+	overflow-wrap: anywhere;
+}
+
 .codebat-data-table {
 	width: 100%;
 	margin: 4px 0 6px;
@@ -834,8 +891,59 @@
 
 .codebat-data-table.is-scroll {
 	display: block;
+	max-width: 100%;
 	max-height: 40vh;
 	overflow: auto;
+}
+
+.codebat-settings-wide {
+	width: 100%;
+	min-width: 0;
+}
+
+input.codebat-settings-wide[type="text"] {
+	flex: 1 1 320px;
+	width: 320px;
+	max-width: 100%;
+}
+
+.codebat-git-changes {
+	max-height: 220px;
+	overflow: auto;
+	margin: 4px 0 8px;
+}
+
+.codebat-git-change {
+	display: flex;
+	align-items: baseline;
+	gap: 7px;
+	padding: 2px 0;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+
+.codebat-git-state {
+	flex: 0 0 auto;
+	font-weight: 700;
+}
+
+.codebat-git-state.is-added {
+	color: var(--color-green, var(--text-success));
+}
+
+.codebat-git-state.is-deleted {
+	color: var(--text-error);
+}
+
+.codebat-git-confirm {
+	display: flex;
+	align-items: flex-start;
+	gap: 7px;
+	margin: 10px 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--text-muted);
 }
 
 .codebat-data-image {
@@ -1109,9 +1217,9 @@
 
 .codebat-variable-row {
 	display: grid;
-	grid-template-columns: minmax(70px, 1fr) minmax(60px, 0.8fr) minmax(90px, 1.6fr);
+	grid-template-columns: minmax(70px, 0.8fr) minmax(50px, 0.5fr) minmax(0, 2fr);
 	gap: 6px;
-	align-items: baseline;
+	align-items: start;
 	padding: 1px 4px;
 	border-radius: 3px;
 	font-family: var(--font-monospace);
@@ -1124,6 +1232,7 @@
 }
 
 .codebat-variable-name {
+	min-width: 0;
 	overflow: hidden;
 	color: var(--text-normal);
 	text-overflow: ellipsis;
@@ -1136,9 +1245,9 @@
 }
 
 .codebat-variable-value {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
 }
 
 .codebat-variable-group > summary {
@@ -1170,8 +1279,8 @@
 
 .codebat-debug-progress {
 	margin-left: auto;
-	color: var(--text-faint);
-	font-size: 10.5px;
+	color: var(--text-muted);
+	font-size: 11px;
 }
 
 .codebat-debug-location {
@@ -1456,8 +1565,9 @@
 
 @media (max-width: 520px) {
 	.codebat-sidebar {
-		width: 150px;
-		min-width: 120px;
+		width: 52vw;
+		min-width: 128px;
+		max-width: 52vw;
 	}
 
 	.codebat-tool-button {
@@ -1471,6 +1581,72 @@
 
 	.codebat-file-name {
 		max-width: 120px;
+	}
+
+	.codebat-tool-content {
+		padding: 4px 4px 10px;
+	}
+
+	.codebat-data-table {
+		table-layout: fixed;
+		font-size: 9.5px;
+	}
+
+	.codebat-data-table th,
+	.codebat-data-table td {
+		max-width: 44px;
+		padding: 2px 3px;
+	}
+
+	.codebat-variable-row {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+		gap: 3px;
+		font-size: 10.5px;
+	}
+
+	.codebat-variable-type {
+		display: none;
+	}
+
+	body .modal.mod-settings {
+		width: 100vw;
+		max-width: 100vw;
+	}
+
+	/* Obsidian's mobile shell gives a split leaf about 330 px and leaves
+	   drawers over it. Run CodeBat full width above them, with the mobile
+	   navigation bar still available at the bottom. */
+	body.is-mobile .workspace-drawer.mod-right:has(.workspace-leaf-content[data-type="codebat-view"]) {
+		left: 0 !important;
+		width: 100vw !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-inner {
+		width: 100vw !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-header,
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-active-tab-header,
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-tab-options {
+		display: none !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-leaf {
+		height: 100vh !important;
+	}
+
+	body.is-mobile .workspace-leaf-content[data-type="codebat-view"] {
+		inset: 0 !important;
+		height: 100vh !important;
+	}
+
+	body.is-mobile .workspace-leaf-content[data-type="codebat-view"] {
+		position: fixed;
+		inset: 0 0 48px 0;
+		width: 100vw;
+		height: calc(100vh - 48px);
+		z-index: 50;
+		background: var(--background-primary);
 	}
 }
 

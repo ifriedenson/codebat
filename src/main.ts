@@ -107,6 +107,12 @@ export default class CodeBatPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "ruff-check",
+			name: "Ruff check",
+			callback: () => void this.withActiveView((view) => view.ruffCheck()),
+		});
+
+		this.addCommand({
 			id: "shortcuts",
 			name: "Show keyboard shortcuts",
 			callback: () => void this.withActiveView((view) => view.showShortcuts()),

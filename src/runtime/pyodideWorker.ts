@@ -13,7 +13,7 @@
  */
 import { BASE_PACKAGES, VIRTUAL_RUNTIME_BASE } from "../constants";
 import { KERNEL_SOURCE } from "../py/kernel";
-import { OFFLINE_WHEELS, type OfflineWheel } from "./offlineWheels";
+import { BLACK_WHEELS, EXTRA_WHEELS, OFFLINE_WHEELS, type OfflineWheel } from "./offlineWheels";
 
 interface WorkerScope {
 	postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -33,7 +33,9 @@ interface RunMessage {
 	runId: string;
 	steps: Array<{ label: string; code: string }>;
 	debug?: boolean;
+	live?: boolean;
 	breakpoints?: number[];
+	control?: SharedArrayBuffer;
 }
 
 interface CallMessage {
@@ -116,6 +118,8 @@ let listFigures: PythonCallable | null = null;
 let busy = false;
 let blackInstalled = false;
 let mypyDepsInstalled = false;
+const extraWheelsInstalled = new Set<string>();
+let debugControl: Int32Array | null = null;
 const loadedPackages = new Set<string>();
 
 function post(message: unknown): void {
@@ -213,6 +217,13 @@ async function callKernel(op: string, payload: unknown): Promise<string> {
 
 async function loadFromImports(code: string): Promise<void> {
 	if (!pyodide) return;
+	if (/\b(seaborn|openpyxl)\b/.test(code)) {
+		const wanted = EXTRA_WHEELS.filter((wheel) => !extraWheelsInstalled.has(wheel.name));
+		if (wanted.length > 0) {
+			await installPureWheels(wanted);
+			for (const wheel of wanted) extraWheelsInstalled.add(wheel.name);
+		}
+	}
 	try {
 		await pyodide.loadPackagesFromImports(code);
 	} catch {
@@ -271,7 +282,7 @@ async function installBlack(): Promise<void> {
 		});
 		loadedPackages.add("click");
 	}
-	await installPureWheels(OFFLINE_WHEELS);
+	await installPureWheels(BLACK_WHEELS);
 	blackInstalled = true;
 }
 
@@ -361,6 +372,31 @@ async function runRequest(message: RunMessage): Promise<void> {
 	let ok = true;
 
 	try {
+		if (message.debug && message.live) {
+			if (!message.control) throw new Error("The live debugger has no control buffer.");
+			debugControl = new Int32Array(message.control);
+			const pause = (payload: string): string => {
+				if (!debugControl) return "stop";
+				Atomics.store(debugControl, 0, 0);
+				post({ type: "debug-pause", event: JSON.parse(payload), runId: message.runId });
+				const result = Atomics.wait(debugControl, 0, 0, 10 * 60 * 1000);
+				if (result === "timed-out") return "stop";
+				const commands = ["continue", "over", "into", "out", "stop"];
+				return commands[Atomics.load(debugControl, 1)] ?? "continue";
+			};
+			pyodide.globals.set("_codebat_debug_pause_js", pause);
+			post({ type: "step", label: "Debugging the live run", runId: message.runId });
+			const source = message.steps.map((step) => step.code).join("\n");
+			await loadFromImports(source);
+			const text = await callKernel("debug.live", {
+				source,
+				breakpoints: message.breakpoints ?? [],
+			});
+			post({ type: "debug-result", result: text, runId: message.runId });
+			post({ type: "done", ok: true, durationMs: Date.now() - startedAt, runId: message.runId });
+			return;
+		}
+
 		if (message.debug) {
 			post({ type: "step", label: "Recording the run", runId: message.runId });
 			const source = message.steps.map((step) => step.code).join("\n");
@@ -402,6 +438,14 @@ async function runRequest(message: RunMessage): Promise<void> {
 		const messageText = error instanceof Error ? error.message : String(error);
 		post({ type: "error", message: messageText, runId: message.runId });
 	} finally {
+		if (debugControl) {
+			debugControl = null;
+			try {
+				pyodide?.runPython("try:\n    del _codebat_debug_pause_js\nexcept NameError:\n    pass");
+			} catch {
+				// the worker may be shutting down
+			}
+		}
 		busy = false;
 		post({ type: "done", ok, durationMs: Date.now() - startedAt, runId: message.runId });
 	}
@@ -428,7 +472,9 @@ async function callRequest(message: CallMessage): Promise<void> {
 						(item): item is string => typeof item === "string",
 					))
 				: [];
-			const lockNames = names.filter((name) => name !== "black" && name !== "mypy");
+			const lockNames = names.filter(
+				(name) => !["black", "mypy", "seaborn", "openpyxl"].includes(name),
+			);
 			const extra = lockNames.filter((name) => !loadedPackages.has(name));
 			if (extra.length > 0) {
 				await pyodide.loadPackage(extra, {
@@ -446,6 +492,13 @@ async function callRequest(message: CallMessage): Promise<void> {
 			if (names.includes("black")) {
 				await installBlack();
 				loadedPackages.add("black");
+			}
+			const extras = names.filter((name) => name === "seaborn" || name === "openpyxl");
+			if (extras.length > 0) {
+				const wanted = EXTRA_WHEELS.filter((wheel) => !extraWheelsInstalled.has(wheel.name));
+				if (wanted.length > 0) await installPureWheels(wanted);
+				for (const wheel of EXTRA_WHEELS) extraWheelsInstalled.add(wheel.name);
+				for (const name of extras) loadedPackages.add(name);
 			}
 			reply({ ok: true, value: JSON.stringify({ loaded: names }) });
 			return;

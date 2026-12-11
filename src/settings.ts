@@ -43,15 +43,16 @@ export class CodeBatSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName("Download URL")
 				.setDesc("The Pyodide “full” build to fetch. Point this at a mirror if you prefer.")
-				.addText((text) =>
+				.addText((text) => {
 					text
 						.setPlaceholder(PYODIDE_CDN_BASE)
 						.setValue(this.plugin.settings.cdnBaseUrl)
 						.onChange(async (value) => {
 							this.plugin.settings.cdnBaseUrl = value.trim() || PYODIDE_CDN_BASE;
 							await this.plugin.saveSettings();
-						}),
-				);
+						});
+					text.inputEl.addClass("codebat-settings-wide");
+				});
 		}
 
 		if (this.plugin.settings.runtimeSource === "local") {
@@ -60,15 +61,16 @@ export class CodeBatSettingTab extends PluginSettingTab {
 				.setDesc(
 					"Absolute path to a Pyodide “full” build: pyodide.js, pyodide.asm.js, pyodide.asm.wasm, python_stdlib.zip, pyodide-lock.json and the wheels, all in one folder. Nothing is downloaded in this mode.",
 				)
-				.addText((text) =>
+				.addText((text) => {
 					text
 						.setPlaceholder("/home/you/pyodide")
 						.setValue(this.plugin.settings.localRuntimePath)
 						.onChange(async (value) => {
 							this.plugin.settings.localRuntimePath = value.trim();
 							await this.plugin.saveSettings();
-						}),
-				);
+						});
+					text.inputEl.addClass("codebat-settings-wide");
+				});
 		}
 
 		new Setting(containerEl)
@@ -99,7 +101,7 @@ export class CodeBatSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName("What CodeBat cannot do")
-			.setDesc("GPU packages, a shell, git commits and remote interpreters cannot run inside the app. The list gives the reason for each one.")
+			.setDesc("GPU packages, a shell, a Git push and remote interpreters cannot run inside the app. The list gives the reason for each one.")
 			.addButton((button) =>
 				button.setButtonText("Show the limits").onClick(() => this.plugin.showCannotDialog()),
 			);

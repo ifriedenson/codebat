@@ -115,17 +115,17 @@ export const ML_PACKAGES: PackageSpec[] = [
 		name: "seaborn",
 		importName: "seaborn",
 		summary: "Statistical plots on top of matplotlib.",
-		support: "online",
+		support: "bundled",
 		version: "0.13.2",
-		reason: "Not in the Pyodide index. A pure-Python wheel, so micropip installs it once you are online.",
+		sizeBytes: 294914,
 	},
 	{
 		name: "openpyxl",
 		importName: "openpyxl",
 		summary: "Read and write Excel .xlsx files.",
-		support: "online",
+		support: "bundled",
 		version: "3.1.5",
-		reason: "Not in the Pyodide index. A pure-Python wheel installed with micropip when you need Excel files.",
+		sizeBytes: 250910,
 	},
 ];
 

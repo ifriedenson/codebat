@@ -6,7 +6,8 @@ import type { Diagnostic } from "../ide/inspections";
 import type { VariableNode } from "../ide/variables";
 import type { RunConfig } from "../ide/runConfigs";
 import type { TextEdit } from "../ide/refactor";
-import type { DebugEvent } from "../ide/debugger";
+import type { DebugCommand, DebugEvent } from "../ide/debugger";
+import type { GitCommitOptions, GitCommitPreview, GitCommitResult } from "../ide/gitWrite";
 import type { TestRunSummary } from "../ide/testing";
 import type { DatasetSummary } from "../ide/datasets";
 import type { InstalledPackage } from "../ide/packages";
@@ -31,6 +32,8 @@ export interface DebugViewState {
 	truncated: boolean;
 	error?: string;
 	index: number;
+	live?: boolean;
+	paused?: boolean;
 }
 
 export interface IdeUiState {
@@ -82,6 +85,7 @@ export interface IdeContext {
 	ide: IdeState;
 	state: IdeUiState;
 	saveIde(): void;
+	saveSettings(): Promise<void>;
 	update(patch: Partial<IdeUiState>): void;
 	notify(text: string): void;
 	active(): { path: string; text: string } | null;
@@ -107,8 +111,10 @@ export interface IdeContext {
 	run(target: "file" | "cell" | "selection" | "all"): Promise<void>;
 	runTests(target?: string): Promise<void>;
 	debugCurrent(): Promise<void>;
+	debugCommand(command: DebugCommand): void;
 	format(): Promise<void>;
 	typeCheck(): Promise<void>;
+	ruffCheck(): Promise<void>;
 	runConsole(code: string, callbacks: RunCallbacks): Promise<void>;
 	openSearch(): void;
 	runConfig(path: string): RunConfig;
@@ -120,6 +126,8 @@ export interface IdeContext {
 	installWheel(file: File): Promise<void>;
 	previewDataset(path: string): Promise<void>;
 	refreshGit(): Promise<void>;
+	gitPreview(): Promise<{ preview: GitCommitPreview; includeNewPaths: string[] }>;
+	commitGit(options: Omit<GitCommitOptions, "includeNewPaths">): Promise<GitCommitResult>;
 	refreshVariables(): Promise<void>;
 	scanTodos(): Promise<void>;
 	showRunConfig(): void;

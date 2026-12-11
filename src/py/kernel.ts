@@ -31,12 +31,11 @@ def _codebat_run(source, filename):
     captured = False
     if tree.body and isinstance(tree.body[-1], ast.Expr):
         last = tree.body.pop()
-        tree.body.append(
-            ast.Assign(
-                targets=[ast.Name(id="_codebat_last_value", ctx=ast.Store())],
-                value=last.value,
-            )
+        assignment = ast.Assign(
+            targets=[ast.Name(id="_codebat_last_value", ctx=ast.Store())],
+            value=last.value,
         )
+        tree.body.append(ast.copy_location(assignment, last))
         captured = True
     ast.fix_missing_locations(tree)
     _codebat_globals.pop("_codebat_last_value", None)
@@ -146,10 +145,18 @@ def _variable_node(name, value, budget, depth=0):
                     children.append(_variable_node("[" + str(index) + "]", item, budget, depth + 1))
         except Exception:
             pass
+    value_text = _safe_repr(value)
+    if kind == "dataframe":
+        try:
+            value_text = f"{value.shape[0]} rows × {value.shape[1]} columns"
+        except Exception:
+            pass
+    elif kind == "sequence" and hasattr(value, "dtype"):
+        value_text = f"Series · {length if length is not None else 0} values"
     return {
         "name": str(name),
         "type": type(value).__name__,
-        "value": _safe_repr(value),
+        "value": value_text,
         "kind": kind,
         "length": length,
         "children": children,
@@ -510,6 +517,120 @@ def _debug(payload):
     return {"events": events, "truncated": state["truncated"], "error": error}
 
 
+def _debug_live(payload):
+    """Pause the running interpreter at breakpoints and step commands.
+
+    The worker blocks inside _codebat_debug_pause_js (Atomics.wait). The UI
+    writes one command into the shared buffer and notifies the worker.
+    """
+    source = str(payload.get("source", ""))
+    filename = "<codebat>"
+    breakpoints = set(int(line) for line in payload.get("breakpoints", []) if str(line).isdigit())
+    mode = "break"
+    stop_depth = 0
+    stop_line = -1
+    last_line = -1
+    stopped = False
+    error = None
+    skip_entry = set()
+
+    class _DebugStop(Exception):
+        pass
+
+    def snapshot(frame):
+        out = []
+        try:
+            for name, value in list(frame.f_locals.items()):
+                if len(out) >= 25:
+                    break
+                if str(name).startswith("_"):
+                    continue
+                if isinstance(value, types.ModuleType):
+                    continue
+                if callable(value) and not inspect.isfunction(value) and not inspect.isclass(value):
+                    continue
+                out.append({"name": str(name), "type": type(value).__name__, "value": _safe_repr(value, 120)})
+        except Exception:
+            pass
+        return out
+
+    def user_frames(frame):
+        frames = []
+        current = frame
+        while current is not None and len(frames) < 24:
+            if current.f_code.co_filename == filename:
+                frames.append({"function": current.f_code.co_name, "line": int(current.f_lineno)})
+            current = current.f_back
+        return frames
+
+    def pause(frame):
+        nonlocal mode, stop_depth, stop_line, last_line
+        line = int(frame.f_lineno)
+        depth = len(user_frames(frame))
+        event = {
+            "kind": "line",
+            "line": line,
+            "function": frame.f_code.co_name,
+            "depth": depth,
+            "stack": user_frames(frame),
+            "locals": snapshot(frame),
+        }
+        command = str(_codebat_debug_pause_js(json.dumps(event)))
+        last_line = line
+        if command == "stop":
+            raise _DebugStop()
+        if command == "over":
+            mode, stop_depth, stop_line = "over", depth, line
+        elif command == "into":
+            mode, stop_depth, stop_line = "into", depth, line
+        elif command == "out":
+            mode, stop_depth, stop_line = "out", depth, line
+        else:
+            mode, stop_depth = "continue", 0
+
+    def tracer(frame, event, arg):
+        if frame.f_code.co_filename != filename:
+            return None
+        if event == "call":
+            # Python 3.12 reports the def line first on entry, not the body.
+            skip_entry.add(id(frame))
+            return tracer
+        if event != "line":
+            return tracer
+        if id(frame) in skip_entry:
+            skip_entry.discard(id(frame))
+            return tracer
+        line = int(frame.f_lineno)
+        depth = len(user_frames(frame))
+        if mode in ("over", "into") and line == last_line:
+            return tracer
+        should_pause = False
+        if mode == "break":
+            should_pause = line in breakpoints
+        elif mode == "continue":
+            should_pause = line in breakpoints and line != last_line
+        elif mode == "over":
+            should_pause = depth <= stop_depth and line != stop_line
+        elif mode == "into":
+            should_pause = line != last_line
+        elif mode == "out":
+            should_pause = depth < stop_depth
+        if should_pause:
+            pause(frame)
+        return tracer
+
+    sys.settrace(tracer)
+    try:
+        _codebat_run(source, filename)
+    except _DebugStop:
+        stopped = True
+    except Exception:
+        error = traceback.format_exc()
+    finally:
+        sys.settrace(None)
+    return {"stopped": stopped, "error": error}
+
+
 def _introspect(payload):
     name = str(payload.get("name", "")).strip()
     if not name:
@@ -570,6 +691,7 @@ _OPS = {
     "format.black": _format_black,
     "types.mypy": _typecheck,
     "debug.trace": _debug,
+    "debug.live": _debug_live,
     "introspect": _introspect,
     "vault.sync": _vault_sync,
     "python.version": lambda payload: sys.version.split()[0],

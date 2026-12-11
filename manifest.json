@@ -1,7 +1,7 @@
 {
   "id": "codebat",
   "name": "CodeBat",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "minAppVersion": "1.5.0",
   "description": "A Python and machine-learning workbench: Monaco, offline Pyodide, data files, tests, a variables view and a debugger.",
   "author": "Isaac",

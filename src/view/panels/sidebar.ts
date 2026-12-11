@@ -15,6 +15,7 @@ import { bookmarksForPath, toggleBookmark } from "../../ide/bookmarks";
 import { pytestLocation, summarize } from "../../ide/testing";
 import { shapeLabel } from "../../ide/datasets";
 import type { ToolTab, IdeContext } from "../context";
+import { openCommitDialog } from "../dialogs";
 
 function el<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
@@ -184,18 +185,23 @@ function renderData(container: HTMLElement, ctx: IdeContext): void {
 	}
 
 	if (summary.columns.length > 0) {
-		const table = container.createEl("table", { cls: "codebat-data-table" });
-		const head = table.createEl("thead").createEl("tr");
-		for (const column of summary.columns) {
-			const cell = head.createEl("th", { text: column.name });
-			cell.setAttribute("title", `${column.dtype}${column.nulls !== null ? `, ${column.nulls} empty` : ""}`);
-		}
-		const body = table.createEl("tbody");
-		for (const row of summary.preview.slice(0, 25)) {
-			const tr = body.createEl("tr");
-			for (let index = 0; index < summary.columns.length; index++) {
-				tr.createEl("td", { text: row[index] ?? "" });
+		// The sidebar is narrow at every window size. Cards keep every value readable
+		// without a table wider than the panel or a hidden horizontal scroll.
+		const cards = container.createDiv({ cls: "codebat-data-cards" });
+		for (const [index, row] of summary.preview.slice(0, 12).entries()) {
+			const card = cards.createDiv({ cls: "codebat-data-card" });
+			card.createDiv({ cls: "codebat-data-row", text: `row ${index + 1}` });
+			const fields = card.createDiv({ cls: "codebat-data-fields" });
+			for (let column = 0; column < summary.columns.length; column++) {
+				const field = fields.createDiv({ cls: "codebat-data-field" });
+				const name = summary.columns[column].name;
+				field.createSpan({ cls: "codebat-data-name", text: name });
+				const value = field.createSpan({ cls: "codebat-data-value", text: row[column] ?? "" });
+				value.setAttribute("title", `${name}: ${row[column] ?? ""}`);
 			}
+		}
+		if (summary.preview.length > 12) {
+			smallNote(container, `Showing 12 of ${summary.preview.length} preview rows.`);
 		}
 		smallNote(
 			container,
@@ -329,9 +335,10 @@ function renderGit(container: HTMLElement, ctx: IdeContext): void {
 	panelHeader(container, "Git");
 	const actions = el("div", "codebat-panel-actions", container);
 	actionButton(actions, "Read status and diff", () => void ctx.refreshGit(), true);
+	actionButton(actions, "Commit locally", () => openCommitDialog(ctx));
 	smallNote(
 		container,
-		"CodeBat reads the vault's .git folder in the browser. It does not stage or commit, so it cannot race your Git client.",
+		"CodeBat can write one local commit for the open file and the tracked changes around it. It never pushes.",
 	);
 	if (ctx.state.gitBusy) smallNote(container, "Reading git…");
 	const pre = container.createEl("pre", { cls: "codebat-panel-pre" });

@@ -1,4 +1,4 @@
-import { DebugSession } from "../../ide/debugger";
+import { DebugSession, type DebugCommand } from "../../ide/debugger";
 import { dataFrameNames } from "../../ide/variables";
 import { parseVariableTable } from "../../ide/variables";
 import { formatCell } from "../../ide/datasets";
@@ -116,22 +116,23 @@ function renderTable(parent: HTMLElement, table: ReturnType<typeof parseVariable
 }
 
 function renderDebug(container: HTMLElement, ctx: IdeContext): void {
-	panelHeader(container, "Debugger", "recorded run");
+	const state = ctx.state.debug;
+	const live = state?.live === true;
+	panelHeader(container, "Debugger", live ? "live pause" : "recorded run");
 	const actions = el("div", "codebat-panel-actions", container);
 	actionButton(actions, "Debug the file", () => void ctx.debugCurrent(), true);
-	const state = ctx.state.debug;
 	if (!state) {
 		smallNote(
 			container,
-			"Python records the run with sys.settrace, then this panel steps through the recording. Breakpoints pause the recording, not the running program: WebAssembly cannot be stopped from the UI.",
+			"Set a breakpoint in the gutter, then press Debug the file. CodeBat pauses the running Python worker and shows its live variables.",
 		);
 		const active = ctx.active();
 		const lines = active ? ctx.ide.breakpoints[active.path] ?? [] : [];
 		if (lines.length > 0) smallNote(container, `Breakpoints at ${lines.join(", ")}.`);
 		return;
 	}
-	if (ctx.state.busy === "debug") {
-		smallNote(container, "Recording the run…");
+	if (ctx.state.busy === "debug" && !(live && state.paused)) {
+		smallNote(container, "Running to the next breakpoint…");
 		return;
 	}
 	if (state.error && state.events.length === 0) {
@@ -139,16 +140,23 @@ function renderDebug(container: HTMLElement, ctx: IdeContext): void {
 		return;
 	}
 	const trace = { events: state.events, truncated: state.truncated, error: state.error };
-	const session = new DebugSession(trace, ctx.ide.breakpoints[ctx.active()?.path ?? ""] ?? []);
-	session.goTo(state.index);
-	const current = session.current();
+	const session = live
+		? null
+		: new DebugSession(trace, ctx.ide.breakpoints[ctx.active()?.path ?? ""] ?? []);
+	if (session) session.goTo(state.index);
+	const current = live ? state.events[state.index] : session?.current();
 	if (!current) {
-		empty(container, "The recording is empty.");
+		empty(container, live ? "Waiting for a breakpoint." : "The recording is empty.");
 		return;
 	}
 
 	const controls = el("div", "codebat-debug-controls", container);
-	const step = (command: "over" | "into" | "out" | "continue"): void => {
+	const step = (command: DebugCommand): void => {
+		if (live) {
+			ctx.debugCommand(command);
+			return;
+		}
+		if (command === "stop" || !session) return;
 		const next = session.command(command);
 		if (!next) {
 			smallNote(container, "End of the recording.");
@@ -163,10 +171,22 @@ function renderDebug(container: HTMLElement, ctx: IdeContext): void {
 		["Step out", "out"],
 	] as const) {
 		const button = controls.createEl("button", { cls: "codebat-panel-button", text: label });
+		button.disabled = live && !state.paused;
 		button.addEventListener("click", () => step(command));
 	}
+	if (live) {
+		const stop = controls.createEl("button", { cls: "codebat-panel-button is-danger", text: "Stop" });
+		stop.disabled = !state.paused;
+		stop.addEventListener("click", () => step("stop"));
+	}
 	const progress = el("span", "codebat-debug-progress", controls);
-	progress.setText(`${state.index + 1}/${state.events.length}${state.truncated ? " (truncated)" : ""}`);
+	progress.setText(
+		live
+			? state.paused
+				? "paused"
+				: "running"
+			: `${state.index + 1}/${state.events.length}${state.truncated ? " (truncated)" : ""}`,
+	);
 
 	const top = el("div", "codebat-debug-location", container);
 	top.createSpan({ cls: "codebat-debug-line", text: `line ${current.line}` });
@@ -205,7 +225,10 @@ function renderDebug(container: HTMLElement, ctx: IdeContext): void {
 		}
 	}
 	if (state.error) smallNote(container, state.error);
-	if (session.finished) smallNote(container, "The recording ended here.");
+	if (live && state.paused) {
+		smallNote(container, "The worker is paused. Continue or step to let the program run again.");
+	}
+	if (session?.finished) smallNote(container, "The recording ended here.");
 }
 
 function circleStack(stack: Array<{ function: string; line: number }>): Array<{ function: string; line: number }> {
@@ -262,7 +285,6 @@ function renderConsole(container: HTMLElement, ctx: IdeContext): void {
 			},
 			onError: (message) => line(message.trimEnd(), "error"),
 			onDone: () => {
-				void ctx.refreshVariables();
 				log.scrollTop = log.scrollHeight;
 			},
 		});

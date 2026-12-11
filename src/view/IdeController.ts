@@ -3,11 +3,13 @@ import type * as Monaco from "monaco-editor/esm/vs/editor/editor.api";
 import { datasetKind, csvSummary, parseDatasetSummary } from "../ide/datasets";
 import { findTodos } from "../ide/todo";
 import { inspectPython, type Diagnostic } from "../ide/inspections";
-import { parseDebugTrace, DebugSession } from "../ide/debugger";
+import type { DebugCommand, DebugEvent } from "../ide/debugger";
+import { RuffChecker } from "../ide/ruff";
 import { parsePytestJson, pytestLocation } from "../ide/testing";
 import { parseVariables } from "../ide/variables";
 import { configPrelude, EMPTY_RUN_CONFIG, normalizeRunConfig } from "../ide/runConfigs";
 import { GitReader } from "../ide/git";
+import { GitCommitter, type GitCommitOptions, type GitCommitPreview, type GitCommitResult } from "../ide/gitWrite";
 import { isTextLikePath, basenameOf, dirnameOf, normalizeVaultPath } from "../core/paths";
 import { MAX_SYNC_FILE_BYTES, MAX_SYNC_TOTAL_BYTES } from "../constants";
 import { planRun, type RunStep } from "../core/runPlan";
@@ -63,6 +65,8 @@ export class IdeController implements IdeContext {
 	private stepOutputs = new Map<number, StepOutput>();
 	private zones = new Map<number, string>();
 	private syncedRoots = new Map<string, string>();
+	private syncedEpoch = -1;
+	private readonly ruff = new RuffChecker(() => this.runtime.assets.ruffAssets());
 	private currentStep = 0;
 	private busyWith: string | null = null;
 
@@ -95,6 +99,10 @@ export class IdeController implements IdeContext {
 
 	saveIde(): void {
 		this.view.plugin.saveIde();
+	}
+
+	saveSettings(): Promise<void> {
+		return this.view.plugin.saveSettings();
 	}
 
 	private buildStrips(): void {
@@ -131,6 +139,7 @@ export class IdeController implements IdeContext {
 	setTool(tab: ToolTab): void {
 		this.tool = tab;
 		this.ide.lastTool = tab;
+		if (tab !== "files") this.view.showSidebar();
 		this.saveIde();
 		this.markTabs();
 		this.view.setFilesVisible(tab === "files");
@@ -303,6 +312,11 @@ export class IdeController implements IdeContext {
 
 	/** Copy a folder into /vault so pandas, pytest and imports can see it. */
 	async syncRoot(root: string): Promise<number> {
+		const epoch = this.runtime.epoch();
+		if (epoch !== this.syncedEpoch) {
+			this.syncedRoots.clear();
+			this.syncedEpoch = epoch;
+		}
 		const cleanRoot = normalizeVaultPath(root);
 		const prefix = cleanRoot ? `${cleanRoot}/` : "";
 		const files = this.app.vault
@@ -569,7 +583,7 @@ export class IdeController implements IdeContext {
 		const breakpoints = this.ide.breakpoints[active.path] ?? [];
 		this.busyWith = "debug";
 		this.state.busy = "debug";
-		this.update({ busy: "debug" });
+		this.update({ busy: "debug", debug: null });
 		this.setBottom("debug");
 		const cell: Cell = {
 			index: 0,
@@ -586,22 +600,41 @@ export class IdeController implements IdeContext {
 				onStdout: (text) => this.view.appendOutput("stdout", text),
 				onStderr: (text) => this.view.appendOutput("stderr", text),
 				onError: (message, traceback) => this.view.appendError(message, traceback),
-				onTrace: (json) => {
-					const trace = parseDebugTrace(json);
-					const session = DebugSession.start(trace, breakpoints);
-					this.update({
-						busy: null,
-						debug: { events: trace.events, truncated: trace.truncated, error: trace.error, index: session.currentIndex() },
-					});
+				onPause: (event) => this.onDebugPause(event),
+				onDebugResult: (result) => {
+					if (result.error) this.view.appendError(result.error, result.error);
 				},
 				onDone: () => {
 					this.busyWith = null;
 					this.state.busy = null;
+					const debug = this.state.debug;
+					this.update({
+						busy: null,
+						debug: debug ? { ...debug, paused: false } : null,
+					});
 				},
 			},
-			{ debug: true, breakpoints },
+			{ debug: true, live: true, breakpoints },
 		);
-		void this.refreshVariables();
+	}
+
+	private onDebugPause(event: DebugEvent): void {
+		this.busyWith = "debug";
+		this.state.busy = null;
+		this.update({
+			busy: null,
+			debug: { events: [event], truncated: false, index: 0, live: true, paused: true },
+		});
+		this.view.revealLine(event.line);
+		this.view.refreshRuntimeStatus();
+	}
+
+	debugCommand(command: DebugCommand): void {
+		const debug = this.state.debug;
+		if (!debug?.live || !debug.paused) return;
+		this.runtime.debugCommand(command);
+		this.update({ debug: { ...debug, paused: false } });
+		this.view.refreshRuntimeStatus();
 	}
 
 	toggleBreakpoint(path: string, line: number): void {
@@ -658,6 +691,28 @@ export class IdeController implements IdeContext {
 		if (formatted === null) return;
 		this.setEditorText(formatted);
 		this.notify("Formatted with Black.");
+	}
+
+	async ruffCheck(): Promise<void> {
+		const active = this.active();
+		if (!active) return;
+		if (!(await this.readyPython())) return;
+		this.update({ busy: "ruff" });
+		try {
+			const diagnostics = await this.ruff.check(active.text, this.settings.formatLineLength);
+			this.update({ diagnostics, busy: null });
+			this.setTool("problems");
+			const errors = diagnostics.filter((item) => item.severity === "error").length;
+			const warnings = diagnostics.length - errors;
+			this.notify(
+				diagnostics.length === 0
+					? "Ruff found no problems."
+					: `Ruff: ${errors} errors, ${warnings} warnings.`,
+			);
+		} catch (error) {
+			this.update({ busy: null });
+			this.notify(`Ruff is not available: ${error instanceof Error ? error.message : String(error)}`);
+		}
 	}
 
 	async typeCheck(): Promise<void> {
@@ -948,13 +1003,75 @@ export class IdeController implements IdeContext {
 				for (const commit of log) lines.push(`${commit.sha.slice(0, 8)} ${commit.date.slice(0, 10)} ${commit.message.split("\n")[0]}`);
 			}
 			lines.push("");
-			lines.push("Read-only: CodeBat does not stage or commit.");
+			lines.push("Local commit only: CodeBat never pushes.");
 			this.update({ git: lines.join("\n"), gitBusy: false });
 		} catch (error) {
 			this.update({
 				git: `Git is not readable here: ${error instanceof Error ? error.message : String(error)}`,
 				gitBusy: false,
 			});
+		}
+	}
+
+	private async ensureAdapterDir(path: string): Promise<void> {
+		const parts = dirnameOf(path).split("/").filter(Boolean);
+		let current = "";
+		for (const part of parts) {
+			current = current ? `${current}/${part}` : part;
+			if (!(await this.app.vault.adapter.exists(current))) {
+				await this.app.vault.adapter.mkdir(current);
+			}
+		}
+	}
+
+	private gitWriter(): GitCommitter {
+		return new GitCommitter({
+			exists: (path) => this.app.vault.adapter.exists(normalizePath(path)),
+			readText: async (path) => {
+				try {
+					return await this.app.vault.adapter.read(normalizePath(path));
+				} catch {
+					return null;
+				}
+			},
+			readBinary: async (path) => {
+				try {
+					return await this.app.vault.adapter.readBinary(normalizePath(path));
+				} catch {
+					return null;
+				}
+			},
+			writeText: async (path, text) => {
+				const clean = normalizePath(path);
+				await this.ensureAdapterDir(clean);
+				await this.app.vault.adapter.write(clean, text);
+			},
+			writeBinary: async (path, bytes) => {
+				const clean = normalizePath(path);
+				await this.ensureAdapterDir(clean);
+				const copy = new Uint8Array(bytes.byteLength);
+				copy.set(bytes);
+				await this.app.vault.adapter.writeBinary(clean, copy.buffer);
+			},
+		});
+	}
+
+	async gitPreview(): Promise<{ preview: GitCommitPreview; includeNewPaths: string[] }> {
+		const active = this.active();
+		const includeNewPaths = active ? [active.path] : [];
+		return { preview: await this.gitWriter().preview({ includeNewPaths }), includeNewPaths };
+	}
+
+	async commitGit(options: Omit<GitCommitOptions, "includeNewPaths">): Promise<GitCommitResult> {
+		const active = this.active();
+		if (!active) throw new Error("Open a file before you commit.");
+		this.update({ gitBusy: true });
+		try {
+			const result = await this.gitWriter().commit({ ...options, includeNewPaths: [active.path] });
+			await this.refreshGit();
+			return result;
+		} finally {
+			this.update({ gitBusy: false });
 		}
 	}
 

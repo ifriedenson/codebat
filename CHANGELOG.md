@@ -2,6 +2,43 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.4.0 — 2026-12-11
+
+A live debugger, offline seaborn and openpyxl, offline Ruff checks, and local Git commits.
+
+### Added
+
+- Live debugger. The Pyodide worker pauses on a real breakpoint with `SharedArrayBuffer` and `Atomics.wait`. The pane supports Continue, Step over, Step into, Step out and Stop, and shows the live call stack and local variables.
+- seaborn 0.13.2, openpyxl 3.1.5 and et_xmlfile 2.0.0 in the offline runtime as cached pure-Python wheels. Plotting and `.xlsx` read/write need no network after setup.
+- Ruff 0.17.7 WebAssembly. Ruff checks run offline from cached glue and wasm, use the E4, E7, E9 and F rules, and report in the Problems panel. The pane menu and command list place Ruff next to Black and mypy.
+- Git commit writer. The Git panel previews the changed tracked files and the open file if it is new, asks for the message and author, and requires a confirmation checkbox. It writes one local commit and never pushes.
+- `docs/visual-rig.md`, the standard Xvfb visual check for every release.
+- Tests for the Git writer and the Ruff diagnostic mapping.
+
+### Changed
+- The debugger no longer records and replays a run. It stops the interpreter at the breakpoint and resumes on each command.
+- The runtime bundle also contains Ruff and the three extra wheels. It is about 221 MiB (231,724,785 bytes). `RUNTIME_BUNDLE_VERSION` is `0.4.0`.
+- The Packages panel lists seaborn and openpyxl as bundled offline packages.
+- Git status, diff and log still read the vault repository. The old read-only text now says that local commit is available and push is not.
+
+### Fixed
+- Console output stays visible after a command finishes. A background variable refresh no longer rebuilds the console log.
+- The Data panel works after Stop or Restart. Cached vault copies expire when the worker is replaced.
+- Phone layout: the CodeBat leaf fills the mobile drawer, a tool button reveals the sidebar, Data uses one card per row so all columns fit, long variable values wrap, and progress text has stronger contrast.
+- The Git commit dialog opens; a space inside one `addClass` call made it throw before it rendered.
+- Black loads again: the `BLACK_WHEELS` filter kept `mypy_extensions` in the cached set.
+- Step into skips the `def` line that Python 3.12 reports first, so it stops on the first body line.
+- The runtime status says `Paused`, not `Running`, while the worker is blocked at a breakpoint.
+- The parity text no longer says Black and mypy need a network; the settings text no longer says Git commits cannot run.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 305 unit tests in 27 files, production build.
+- The 0.4.0 Xvfb screenshots are in `docs/screenshots/0.4.0/visual/`. The final visual report lists every screen that was opened and checked.
+- Live debugging was exercised in the real Pyodide 0.26.4 worker: breakpoint, Step into, Step over, Step out, Continue and Stop.
+- seaborn and openpyxl imported from the offline cache, and openpyxl wrote a real `.xlsx` file.
+- Ruff returned diagnostics for a sample file and opened the Problems panel. Git wrote a real local commit; `git status` was clean and `git fsck --strict` passed.
+
 ## 0.3.1 — 2026-12-11
 
 Black and mypy now work offline; the last open parity rows are closed.

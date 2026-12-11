@@ -27,7 +27,7 @@ export const DEFAULT_PACKAGES = [
 ] as const;
 
 /** Bumped when the cached runtime gains files, so the size estimate is exact. */
-export const RUNTIME_BUNDLE_VERSION = "0.3.1";
+export const RUNTIME_BUNDLE_VERSION = "0.4.0";
 
 /** IndexedDB cache of the runtime files, keyed by source + version. */
 export const RUNTIME_CACHE_DB = "codebat-runtime";
@@ -59,6 +59,8 @@ export interface CodeBatSettings {
 	wordWrap: boolean;
 	tabSize: number;
 	formatLineLength: number;
+	gitAuthorName: string;
+	gitAuthorEmail: string;
 }
 
 export const DEFAULT_SETTINGS: CodeBatSettings = {
@@ -69,4 +71,6 @@ export const DEFAULT_SETTINGS: CodeBatSettings = {
 	wordWrap: false,
 	tabSize: 4,
 	formatLineLength: 88,
+	gitAuthorName: "",
+	gitAuthorEmail: "",
 };

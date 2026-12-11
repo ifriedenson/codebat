@@ -19,7 +19,7 @@ describe("parity rows", () => {
 		expect(byFeature.get("Run configurations")).toBe("yes");
 		expect(byFeature.get("Notebook cells")).toBe("yes");
 		expect(byFeature.get("pytest")).toBe("yes");
-		expect(byFeature.get("Debugger")).toBe("partial");
+		expect(byFeature.get("Debugger")).toBe("yes");
 		expect(byFeature.get("Git")).toBe("partial");
 	});
 

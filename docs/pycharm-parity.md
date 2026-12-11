@@ -1,10 +1,10 @@
 # CodeBat and PyCharm: feature parity for machine learning
 
-This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.3.1 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
+This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.4.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
 
-Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.3.1, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.3.1; **Partial** is a stated limit, not an open item.
+Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.4.0, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.4.0; **Partial** is a stated limit, not an open item.
 
-| PyCharm feature | CodeBat 0.3.1 | Plan | Reason |
+| PyCharm feature | CodeBat 0.4.0 | Plan | Reason |
 | --- | --- | --- | --- |
 | Monaco-class editor, Python highlighting | Yes | now | Monaco 0.52 is bundled in `main.js`. |
 | Split editor | Yes | now | A second Monaco pane on the same file, side by side. |
@@ -15,8 +15,8 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | Run file / selection / cell | Yes | now | Toolbar, menu and keyboard shortcuts. |
 | Notebook cells with Shift+Enter | Yes | now | `# %%` cells; output appears under the cell. Variables persist between runs in one interpreter. |
 | Open and save `.ipynb` | Yes | now | nbformat 4.5, code, markdown and raw cells, text and PNG outputs. |
-| Debugger with breakpoints and stepping | Partial | now | Breakpoints in the gutter, step over/into/out, continue, variables and call stack. It records the run first and steps through the recording: a WebAssembly thread cannot be paused from JavaScript without `SharedArrayBuffer`, which Obsidian's page does not provide. The debug panel says this. |
-| Conditional and log breakpoints | Cannot | never | Needs live pausing. |
+| Debugger with breakpoints and stepping | Yes | now | Gutter breakpoints, step over/into/out, continue and stop. The worker pauses with `SharedArrayBuffer` and `Atomics.wait`; the call stack and locals are live. |
+| Conditional and log breakpoints | Partial | later | Live pause exists. A condition or log expression needs a new UI and a tracer rule for each breakpoint. |
 | Live variable view and dataframe table | Yes | now | Every global with type, value and expansion; dataframes open as a table. |
 | DataFrame/array viewer like PyCharm's | Partial | later | Dataframe table and first 200 rows. No cell editing, no charts inside the table. |
 | Code completion | Yes | now | Standard library, installed packages and names from the open file. Not type-inferred class members. |
@@ -29,13 +29,14 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | PEP 8 style checks | Partial | now | Line length, trailing whitespace, tabs, `== None`, bare `except`, comma spacing, blank lines. |
 | Black formatting | Yes | now | Black 24.4.2 is in the offline runtime. Its pure-Python wheel and dependencies are unpacked into a private site folder on first use, with no network. |
 | mypy type checking | Yes | now | mypy 1.9.0 and its two pure dependencies are in the offline runtime. It loads from the cache on first use; errors appear in the Problems panel. |
+| Ruff checks | Yes | now | Ruff 0.17.7 runs as WebAssembly from cached glue and wasm. It uses E4, E7, E9 and F rules and reports in the Problems panel. |
 | pytest: run a file or folder, click a failure | Yes | now | pytest 8.1.1 ships in the offline runtime. Pass/fail counts, durations and the failure text; click to jump to the line. |
 | Test coverage report | Partial | later | `coverage.py` can run from the Python console; there is no coverage view. |
 | Extract variable / extract function | Yes | now | Text edits with a preview; free names become parameters. |
 | Rename symbol | Partial | now | See find usages. |
 | Search across the vault | Yes | now | Text or regex, case and whole-word options, clickable results. |
 | Git status and diff | Yes | now | Read from the vault's `.git` with the browser's own decompression; no Git binary. |
-| Git stage and commit | Cannot | never | A plugin writing refs and the index can race the user's Git client and corrupt a repository. CodeBat reads only, and the Git panel says so. |
+| Git stage and commit | Yes | now | One local commit for the open file and tracked changes. A preview, author fields and a confirmation checkbox come first. CodeBat updates the branch ref and index, never pushes, and never changes Git config. |
 | Python console | Yes | now | Argues with the same interpreter, keeps variables. It is not a shell. |
 | Terminal and shell commands | Cannot | never | No subprocess in the browser. `ls`, `pip`, `git` and `python script.py` cannot run. |
 | Pip install in a terminal | Partial | now | The Packages panel installs pure-Python wheels with micropip while online; there is no pip command line. |
@@ -56,16 +57,16 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | TODO panel | Yes | now | TODO, FIXME, HACK, XXX and NOTE in Python and JavaScript comments across the vault. |
 | Bookmarks | Yes | now | Stored with the vault; add, remove, jump. |
 | Keyboard shortcuts like PyCharm's | Partial | now | The ones that do not clash with the app: Ctrl+Enter, Shift+Enter, Ctrl+Shift+Enter, Ctrl+S, Ctrl+Alt+L (format), Ctrl+Alt+D (debug), Ctrl+Shift+F (search). Listed in the Shortcuts dialog. |
-| File templates and live templates | Cannot | later | Not in 0.3.1; snippets would need Monaco snippet support and a template UI. |
+| File templates and live templates | Cannot | later | Not in 0.4.0; snippets would need Monaco snippet support and a template UI. |
 | Local history | Cannot | later | Obsidian keeps its own file history; CodeBat does not duplicate it. |
 | SSH terminal, port forwarding, deployment | Cannot | never | No network stack beyond the app. |
 | Settings sync and IDE-wide settings | Partial | now | Editor size, tab size, wrap, format length and runtime location in CodeBat settings. |
 
 ## Packages that work, and how
 
-Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0, pytest 8.1.1, Black 24.4.2 and mypy 1.9.0, with their dependencies. They load from the same cache when a script imports them. Black is an extra cached wheel, not part of the Pyodide lock; mypy is in the lock and gets its two pure-Python dependencies from the extra wheels. Both need no network: Black's wheels are unpacked from the cache into a private site folder, and mypy's wasm wheel loads from the cache. The one-time runtime is about 211 MiB (220,900,964 bytes).
+Bundled in the offline runtime (one consented download): numpy 1.26.4, pandas 2.2.0, matplotlib 3.5.2, scipy 1.12.0, scikit-learn 1.4.2, statsmodels 0.14.2, sympy 1.12, Pillow 10.2.0, pytest 8.1.1, Black 24.4.2, mypy 1.9.0, seaborn 0.13.2, openpyxl 3.1.5 and et_xmlfile 2.0.0, with their dependencies. They load from the same cache when a script imports them. Black, seaborn and openpyxl are extra cached wheels, not part of the Pyodide lock; mypy is in the lock and gets its two pure-Python dependencies from the extra wheels. All need no network: the wheels are unpacked from the cache into a private site folder. Ruff 0.17.7 is also cached as WebAssembly glue and wasm and runs on the UI thread. The one-time runtime is about 221 MiB (231,724,785 bytes).
 
-Installed with micropip while online, then usable until Python restarts: seaborn and openpyxl. Both are pure Python. They are not in the runtime download; the Packages panel says so.
+Other pure-Python extras can still be installed with micropip while online. They last until Python restarts.
 
 Cannot work: PyTorch, TensorFlow, XGBoost, LightGBM, CatBoost, pyarrow/fastparquet and any package that needs a compiler, a GPU or native code. The Packages panel shows each with the reason and no install button.
 
@@ -75,4 +76,4 @@ CSV, TSV, Excel (with openpyxl), PNG/JPEG/GIF/BMP/WebP/TIFF (with Pillow) are re
 
 ## What the debugger really does
 
-The run is executed once with `sys.settrace` and a bounded trace (8,000 line events, local snapshots for the first 2,500). The panel then steps through that recording. Breakpoints pause the recording, not the program; side effects happen during the recording. A true live pause needs a blocking primitive in the Python worker. `SharedArrayBuffer` is unavailable in Obsidian's origin, so the honest choice is a recorded debugger with the limit written in the panel.
+The Python worker runs the file with `sys.settrace`. At a breakpoint or step rule it calls into JavaScript, posts the current line, stack and locals, then blocks on `Atomics.wait` with a shared control buffer. The pane writes the chosen command into that buffer and notifies the worker. The program is still executing while it is paused, so variables are live and side effects wait for Continue or a step. Stop raises a private exception, ends the run and clears the pause.

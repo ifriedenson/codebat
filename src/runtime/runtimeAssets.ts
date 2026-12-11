@@ -15,6 +15,7 @@ import {
 	type RuntimeSource,
 } from "../constants";
 import { OFFLINE_WHEELS, wheelFor } from "./offlineWheels";
+import type { RuffAssets } from "../ide/ruff";
 import {
 	LOCK_FILE,
 	pythonVersionOf,
@@ -64,7 +65,32 @@ export interface RuntimeEstimate {
  * and mypy), their dependencies and Black's pure-Python wheels. Shown before
  * the first download so the consent dialog does not need the network.
  */
-export const APPROXIMATE_RUNTIME_BYTES = 220_900_964;
+export const APPROXIMATE_RUNTIME_BYTES = 231_724_785;
+
+const RUFF_BASE = "https://cdn.jsdelivr.net/npm/@astral-sh/ruff-wasm-web@0.17.7/";
+const RUFF_FILES = [
+	{
+		name: "ruff_wasm_bg.wasm",
+		sha256: "7742fbaba5c0c703848fddaa6252909fe40c70f4143baf155bcb65817973a3e4",
+		bytes: 10_233_297,
+	},
+	{
+		name: "ruff_wasm.js",
+		sha256: "8a90aec3c47c6d0b06a0930d2ff7be0b584e15fc7c09768f74717fc8b5103d0e",
+		bytes: 26_641,
+	},
+] as const;
+
+type RuffFile = (typeof RUFF_FILES)[number];
+
+function ruffFile(name: string): RuffFile | null {
+	return RUFF_FILES.find((file) => file.name === name) ?? null;
+}
+
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+	const digest = await crypto.subtle.digest("SHA-256", bytes);
+	return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 function parseLock(bytes: ArrayBuffer): PyodideLock {
 	const parsed = JSON.parse(new TextDecoder().decode(bytes)) as PyodideLock;
@@ -176,6 +202,13 @@ export class RuntimeAssets {
 	 * CSP blocks fetch to another origin. It cannot stream, so the callback
 	 * reports the size once the file is complete.
 	 */
+	private assetUrl(name: string): string {
+		const wheel = wheelFor(name);
+		if (wheel) return wheel.url;
+		if (ruffFile(name)) return `${RUFF_BASE}${name}`;
+		return `${this.cdnBase()}${name}`;
+	}
+
 	private async download(
 		url: string,
 		onProgress: (received: number, total: number) => void,
@@ -252,6 +285,7 @@ export class RuntimeAssets {
 			const names = [
 				...runtimeFileNames(lock, DEFAULT_PACKAGES),
 				...OFFLINE_WHEELS.map((wheel) => wheel.fileName),
+				...RUFF_FILES.map((file) => file.name),
 			];
 			const sizes = await Promise.all(names.map((name) => this.localFileSize(name)));
 			const known = sizes.filter((size): size is number => typeof size === "number");
@@ -297,6 +331,7 @@ export class RuntimeAssets {
 		const names = [
 			...runtimeFileNames(lock, DEFAULT_PACKAGES),
 			...OFFLINE_WHEELS.map((wheel) => wheel.fileName),
+			...RUFF_FILES.map((file) => file.name),
 		];
 
 		const sizes = new Map<string, number | null>();
@@ -327,13 +362,14 @@ export class RuntimeAssets {
 		for (let index = 0; index < names.length; index++) {
 			const name = names[index];
 			const wheel = wheelFor(name);
+			const ruff = ruffFile(name);
 			let bytes: ArrayBuffer | null = null;
 
 			if (source === "cdn") {
 				bytes = await this.cache.get(this.cacheKey(name));
 			} else {
 				bytes = await this.readLocalFile(name);
-				if (!bytes && wheel) continue;
+				if (!bytes && (wheel || ruff)) continue;
 				if (!bytes) {
 					throw new Error(
 						`${this.sourceLabel()} is missing ${name}. CodeBat needs the complete Pyodide "full" build (pyodide.js, pyodide.asm.js, pyodide.asm.wasm, python_stdlib.zip, pyodide-lock.json and the wheels).`,
@@ -345,7 +381,7 @@ export class RuntimeAssets {
 				if (source !== "cdn") {
 					throw new Error(`${this.sourceLabel()} is missing ${name}.`);
 				}
-				const url = wheel ? wheel.url : `${this.cdnBase()}${name}`;
+				const url = this.assetUrl(name);
 				bytes = await this.download(url, (received) => {
 					onProgress({
 						phase: "downloading",
@@ -361,7 +397,9 @@ export class RuntimeAssets {
 			}
 
 			processedBytes += bytes.byteLength;
-			files.push({ name, bytes });
+			// Ruff is used by the UI thread. Its bytes stay in the cache, not
+			// in the Python worker's memory.
+			if (!ruff) files.push({ name, bytes });
 			onProgress({
 				phase: "downloading",
 				message: name,
@@ -388,5 +426,39 @@ export class RuntimeAssets {
 			sourceLabel: this.sourceLabel(),
 			pythonVersion: pythonVersionOf(lock),
 		};
+	}
+
+	/** The Ruff glue and wasm live in the same offline cache as Pyodide. */
+	async ruffAssets(): Promise<RuffAssets> {
+		let glue: ArrayBuffer | null = null;
+		let wasm: ArrayBuffer | null = null;
+		for (const file of RUFF_FILES) {
+			if (this.settings.runtimeSource === "cdn") {
+				const cached = await this.cache.get(this.cacheKey(file.name));
+				if (cached) {
+					if (file.name.endsWith(".wasm")) wasm = cached;
+					else glue = cached;
+					continue;
+				}
+			}
+			const local = await this.readLocalFile(file.name);
+			if (local) {
+				if (file.name.endsWith(".wasm")) wasm = local;
+				else glue = local;
+				continue;
+			}
+			if (this.settings.runtimeSource !== "cdn") {
+				throw new Error(`${this.sourceLabel()} is missing ${file.name}. Run the setup again.`);
+			}
+			const bytes = await this.download(`${RUFF_BASE}${file.name}`, () => {});
+			if (bytes.byteLength !== file.bytes || (await sha256Hex(bytes)) !== file.sha256) {
+				throw new Error(`Ruff file ${file.name} failed its integrity check.`);
+			}
+			await this.cache.put(this.cacheKey(file.name), bytes);
+			if (file.name.endsWith(".wasm")) wasm = bytes;
+			else glue = bytes;
+		}
+		if (!glue || !wasm) throw new Error("Ruff is missing from the offline runtime.");
+		return { glue: new TextDecoder().decode(glue), wasm };
 	}
 }

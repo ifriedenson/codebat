@@ -1,0 +1,5 @@
+network: offline
+seaborn: //github.com/pandas-dev/pandas/issues/54466 seaborn 0.13.2 <codebat>:12: UserWarning: Matplotlib is currently using agg, which is a non-GUI backend, so cannot show the figure. Done in 2.77 s
+openpyxl: rrently using agg, which is a non-GUI backend, so cannot show the figure. Done in 2.77 s ▶ openpyxl_test.py openpyxl 3.1.5 saved ['iris'] setosa Done in 432 ms
+ruff: [{"line":5,"column":24,"endLine":5,"endColumn":25,"severity":"warning","code":"ruff E703","message":"Statement ends with an unnecessary semicolon"}]
+network: online again
