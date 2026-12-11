@@ -2,6 +2,31 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.4.1 — 2026-12-11
+
+This release clears every finding in Obsidian's automated scan of 0.3.1. The settings tab uses Obsidian's declarative API, Monaco's stylesheet ships inside `styles.css`, and the runtime guard keeps mobile from importing desktop-only Node modules.
+
+### Changed
+
+- `minAppVersion` is 1.13.0 in `manifest.json` and `versions.json`. The declarative settings API requires it, so this was smaller than replacing those calls.
+- Settings use `getSettingDefinitions()`. The “Python” and “Editor” headings do not repeat the plugin name, and every option is searchable in Settings.
+- Monaco's CSS is bundled into `styles.css` under `@scope (.codebat-root)`. The plugin no longer creates a `<style>` element or sets a style attribute that adds rules.
+- Static styles use classes, and dynamic sizes use `setCssProps()`. The progress bar's zero width is a class.
+- DOM nodes use `createDiv`, `createEl` and `createSpan`.
+- Command callbacks that use `this` are bound. Commands appear under the `CodeBat` group in the command palette, so the palette reads `CodeBat: Run the current file`.
+- The debugger's trace parser returns `null` or a typed array instead of `any`; unnecessary type assertions are gone.
+- The release workflow prints the hashes and attaches only `main.js`, `manifest.json` and `styles.css`. It does not attach `SHA256SUMS`.
+
+### Added
+
+- README section on Pyodide: the Python runtime is a WASM file that runs offline in the pane, with no server. Base64 in the bundle only loads that WASM and the offline packages.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 305 unit tests in 27 files, production build.
+- The 0.4.1 Xvfb screenshots are in `docs/screenshots/0.4.1/visual/`. Obsidian 1.15.1 ran at 1280×800 with `isMobile=false` and 390×844 with `isMobile=true`, in light and dark.
+- Every screenshot was opened and checked before release.
+
 ## 0.4.0 — 2026-12-11
 
 A live debugger, offline seaborn and openpyxl, offline Ruff checks, and local Git commits.

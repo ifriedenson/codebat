@@ -64,7 +64,7 @@ function createEditorWorker(): Worker {
 		}
 	} catch (error) {
 		console.warn("[codebat] Monaco worker could not be created; continuing without it.", error);
-		return new SilentWorker() as unknown as Worker;
+		return new SilentWorker();
 	}
 }
 

@@ -26,7 +26,7 @@ export default class CodeBatPlugin extends Plugin {
 
 	private saveTimer: number | null = null;
 
-	get settings(): CodeBatSettings {
+	get config(): CodeBatSettings {
 		return this.data.settings;
 	}
 
@@ -42,8 +42,10 @@ export default class CodeBatPlugin extends Plugin {
 		// switches models. It is control flow, not a failure, and Obsidian would
 		// otherwise print it as an uncaught error in the console.
 		this.registerDomEvent(window, "unhandledrejection", (event) => {
-			const reason = (event as PromiseRejectionEvent).reason as { name?: string } | undefined;
-			if (reason?.name === "Canceled") event.preventDefault();
+			const reason: unknown = event.reason;
+			if (typeof reason === "object" && reason !== null && "name" in reason && reason.name === "Canceled") {
+				event.preventDefault();
+			}
 		});
 
 		this.runtime = new PythonRuntime({
@@ -120,7 +122,7 @@ export default class CodeBatPlugin extends Plugin {
 
 		this.addCommand({
 			id: "cannot-run",
-			name: "What CodeBat cannot do",
+			name: "Limits",
 			callback: () => void this.withActiveView((view) => view.showCannot()),
 		});
 

@@ -334,7 +334,7 @@ try {
 	if (!figures) throw new Error("No matplotlib figure was rendered.");
 	await evaluate(`(() => {
 		const output = document.querySelector('.codebat-output');
-		if (output) output.style.height = '460px';
+		if (output) output.setCssProps({ height: '460px' });
 		const scroll = document.querySelector('.codebat-output-scroll');
 		if (scroll) scroll.scrollTop = 0;
 		return true;

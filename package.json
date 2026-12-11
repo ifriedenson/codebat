@@ -1,6 +1,6 @@
 {
   "name": "codebat",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A code editor and a real Python runtime inside Obsidian.",
   "main": "main.js",
   "scripts": {
@@ -27,7 +27,7 @@
     "@types/ws": "8.5.13",
     "esbuild": "0.25.0",
     "monaco-editor": "0.52.2",
-    "obsidian": "1.8.7",
+    "obsidian": "^1.16.0",
     "typescript": "5.7.3",
     "vitest": "3.0.5",
     "ws": "8.18.0"

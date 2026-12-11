@@ -220,7 +220,8 @@ export function registerEditorFeatures(): void {
 							range: new monaco.Range(row.line, 1, row.line, (lines[row.line - 1]?.length ?? 0) + 1),
 							selectionRange: new monaco.Range(row.line, 1, row.line, (lines[row.line - 1]?.length ?? 0) + 1),
 							tags: [],
-						}) as monaco.languages.DocumentSymbol,
+													}),
+
 				);
 			},
 		}),
@@ -239,7 +240,7 @@ export function registerEditorFeatures(): void {
 					if (diagnostic.line < range.startLineNumber || diagnostic.line > range.endLineNumber) continue;
 					actions.push({
 						title: diagnostic.fix.title,
-						kind: "quickfix" as unknown as monaco.languages.CodeAction["kind"],
+						kind: "quickfix",
 						diagnostics: [
 							{
 								message: diagnostic.message,

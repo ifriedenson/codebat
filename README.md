@@ -4,7 +4,7 @@ A Python and machine-learning workbench inside [Obsidian](https://obsidian.md): 
 
 No server, no account, no telemetry, no AI. After one consented runtime download, Python and the ML stack run offline.
 
-**Status: 0.4.0.** Desktop and mobile are allowed; the runtime is heavy on a phone. The exact checks for this version are in [CHANGELOG.md](CHANGELOG.md); the PyCharm comparison is in [docs/pycharm-parity.md](docs/pycharm-parity.md).
+**Status: 0.4.1.** Desktop and mobile are allowed; the runtime is heavy on a phone. The exact checks for this version are in [CHANGELOG.md](CHANGELOG.md); the PyCharm comparison is in [docs/pycharm-parity.md](docs/pycharm-parity.md).
 
 ## What it does
 
@@ -32,9 +32,15 @@ npm ci
 npm run build
 ```
 
-Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/codebat/`, enable **CodeBat**, then run **CodeBat: Set up the Python runtime** once. Requires Obsidian 1.5.0 or newer.
+Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/codebat/`, enable **CodeBat**, then run **CodeBat: Set up the Python runtime** once. Requires Obsidian 1.13.0 or newer.
 
 The runtime is about **221 MiB** (231,724,785 bytes) because it includes the ML stack, Black, mypy, seaborn, openpyxl and Ruff. It can come from the pinned jsDelivr build, a `runtime/` folder in the plugin, or a local folder; the last two download nothing.
+
+## What Pyodide is
+
+[Pyodide](https://pyodide.org) is CPython compiled to WebAssembly. The Python runtime is a `.wasm` file that the pane loads and runs inside its own worker, next to your notes. There is no Python server, no local install and no connection needed after the one-time setup.
+
+Base64 appears only as that runtime's transport: it carries the WebAssembly file and the offline Python packages from the cache into the worker. It is not encryption, not telemetry and not a way to hide code. Nothing else in the plugin uses it.
 
 ## What cannot work, and why
 

@@ -90,7 +90,7 @@ export class IdeController implements IdeContext {
 	}
 
 	get settings() {
-		return this.view.plugin.settings;
+		return this.view.plugin.config;
 	}
 
 	get ide() {
@@ -505,8 +505,7 @@ export class IdeController implements IdeContext {
 	private showInlineOutput(cell: Cell, output: StepOutput): void {
 		const editor = this.editor();
 		if (!editor) return;
-		const node = document.createElement("div");
-		node.addClass("codebat-inline-output");
+		const node = createDiv({ cls: "codebat-inline-output" });
 		for (const text of output.text) {
 			const line = node.createDiv({ cls: "codebat-inline-line" });
 			line.setText(text.replace(/\n$/, ""));

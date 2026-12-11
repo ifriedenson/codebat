@@ -1,0 +1,1670 @@
+.codebat-root {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	padding: 0;
+	overflow: hidden;
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
+/* toolbar */
+
+.codebat-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	flex: 0 0 auto;
+	padding: 5px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.codebat-file-info {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	margin-left: 2px;
+}
+
+.codebat-file-name {
+	max-width: 240px;
+	overflow: hidden;
+	font-size: 12px;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-dirty {
+	font-size: 14px;
+	line-height: 1;
+	color: var(--interactive-accent);
+}
+
+.codebat-spacer {
+	flex: 1 1 auto;
+}
+
+.codebat-icon-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.codebat-icon-button:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.codebat-icon-button:disabled {
+	opacity: 0.3;
+	cursor: default;
+	background: transparent;
+}
+
+.codebat-icon-button svg {
+	width: 15px;
+	height: 15px;
+}
+
+.codebat-icon-button.codebat-run {
+	color: var(--interactive-accent);
+}
+
+/* body */
+
+.codebat-main {
+	display: flex;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.codebat-sidebar {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	width: 210px;
+	min-width: 140px;
+	border-right: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.codebat-root.is-tree-hidden .codebat-sidebar,
+.codebat-root.is-tree-hidden .codebat-splitter-v {
+	display: none;
+}
+
+.codebat-filter {
+	height: 26px;
+	margin: 6px;
+	padding: 2px 6px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 12px;
+}
+
+.codebat-tree {
+	flex: 1 1 auto;
+	overflow: auto;
+	padding-bottom: 6px;
+}
+
+.codebat-tree-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	height: 24px;
+	padding-right: 8px;
+	font-size: 12.5px;
+	color: var(--text-muted);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.codebat-tree-row:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.codebat-tree-row.is-folder {
+	color: var(--text-normal);
+}
+
+.codebat-tree-row.is-active {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+	box-shadow: inset 2px 0 0 var(--interactive-accent);
+}
+
+.codebat-tree-icon {
+	display: inline-flex;
+	color: var(--text-faint);
+}
+
+.codebat-tree-icon svg {
+	width: 13px;
+	height: 13px;
+}
+
+.codebat-tree-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.codebat-tree-dirty {
+	margin-left: auto;
+	color: var(--interactive-accent);
+}
+
+.codebat-tree-empty {
+	padding: 10px;
+	font-size: 12px;
+	color: var(--text-faint);
+}
+
+.codebat-runtime {
+	flex: 0 0 auto;
+	padding: 5px 8px;
+	overflow: hidden;
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 11px;
+	color: var(--text-faint);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-runtime.is-ready {
+	color: var(--text-muted);
+}
+
+.codebat-runtime.is-ready::before,
+.codebat-runtime.is-busy::before,
+.codebat-runtime.is-error::before {
+	content: "";
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-right: 5px;
+	border-radius: 50%;
+	vertical-align: middle;
+	background: var(--text-faint);
+}
+
+.codebat-runtime.is-ready::before {
+	background: var(--color-green, #6abf69);
+}
+
+.codebat-runtime.is-busy::before {
+	background: var(--color-orange, #d9822b);
+}
+
+.codebat-runtime.is-error {
+	color: var(--text-error);
+}
+
+.codebat-runtime.is-error::before {
+	background: var(--text-error);
+}
+
+/* splitters */
+
+.codebat-splitter {
+	flex: 0 0 auto;
+	background: transparent;
+}
+
+.codebat-splitter-v {
+	width: 4px;
+	cursor: col-resize;
+}
+
+.codebat-splitter-h {
+	height: 4px;
+	cursor: row-resize;
+}
+
+.codebat-splitter:hover {
+	background: var(--interactive-accent);
+	opacity: 0.4;
+}
+
+/* editor */
+
+.codebat-editor-wrap {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+.codebat-editor {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+/* Monaco's focus outline is clipped by the pane and reads as a stray line. */
+.codebat-editor .monaco-editor {
+	outline: none;
+}
+
+.codebat-editor-wrap .monaco-editor .margin,
+.codebat-editor-wrap .monaco-editor-background {
+	background: var(--background-primary);
+}
+
+.codebat-empty,
+.codebat-degraded {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	padding: 24px;
+	text-align: center;
+	background: var(--background-primary);
+}
+
+.codebat-empty-title,
+.codebat-degraded-title {
+	font-size: 14px;
+	color: var(--text-normal);
+}
+
+.codebat-empty-body,
+.codebat-degraded-body {
+	max-width: 340px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.codebat-degraded {
+	align-items: flex-start;
+	justify-content: flex-start;
+	text-align: left;
+}
+
+.codebat-editor.is-hidden,
+.codebat-empty.is-hidden,
+.codebat-degraded.is-hidden,
+.codebat-dirty.is-hidden,
+.codebat-setup.is-hidden,
+.codebat-progress.is-hidden,
+.codebat-jump.is-hidden {
+	display: none;
+}
+
+/* output */
+
+.codebat-output {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	height: 34%;
+	min-height: 100px;
+	border-top: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.codebat-view .codebat-output.is-collapsed {
+	height: 32px;
+	min-height: 32px;
+}
+
+/* Off-screen element used to turn a theme colour into sRGB hex. */
+.codebat-color-probe {
+	position: absolute;
+	top: 0;
+	left: -9999px;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.codebat-output.is-collapsed .codebat-output-scroll,
+.codebat-output.is-collapsed .codebat-progress {
+	display: none;
+}
+
+.codebat-output-header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 0 0 auto;
+	padding: 3px 8px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.codebat-output-title {
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	color: var(--text-faint);
+	text-transform: uppercase;
+}
+
+.codebat-output-status {
+	margin-left: 4px;
+	font-size: 11px;
+	color: var(--text-faint);
+}
+
+.codebat-output-header .codebat-icon-button {
+	width: 22px;
+	height: 22px;
+}
+
+.codebat-output-header .codebat-icon-button svg {
+	width: 13px;
+	height: 13px;
+}
+
+.codebat-jump {
+	margin-left: auto;
+	padding: 1px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	background: var(--background-primary);
+	color: var(--interactive-accent);
+	font-size: 11px;
+	cursor: pointer;
+}
+
+.codebat-output-scroll {
+	flex: 1 1 auto;
+	overflow: auto;
+	padding: 6px 10px 12px;
+}
+
+.codebat-output-text {
+	margin: 0;
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	font-size: 12px;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.codebat-out-run {
+	color: var(--interactive-accent);
+	font-weight: 600;
+}
+
+.codebat-out-step {
+	color: var(--text-faint);
+}
+
+.codebat-out-stdout {
+	color: var(--text-normal);
+}
+
+.codebat-out-stderr {
+	color: var(--color-orange, var(--text-error));
+}
+
+.codebat-out-result {
+	color: var(--color-green, var(--text-success));
+}
+
+.codebat-out-error {
+	color: var(--text-error);
+	font-weight: 600;
+}
+
+.codebat-out-trace {
+	color: var(--text-muted);
+}
+
+.codebat-out-muted {
+	color: var(--text-faint);
+}
+
+.codebat-images {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-top: 8px;
+}
+
+.codebat-figure {
+	max-width: 100%;
+	max-height: 60vh;
+	object-fit: contain;
+	border-radius: 4px;
+	background: #ffffff;
+}
+
+/* setup + progress */
+
+.codebat-setup {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	background: var(--background-primary);
+}
+
+.codebat-setup-title {
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.codebat-setup-body {
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--text-muted);
+}
+
+.codebat-setup-actions {
+	display: flex;
+	gap: 8px;
+}
+
+.codebat-setup-note {
+	font-size: 11px;
+	color: var(--text-faint);
+}
+
+.codebat-progress {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 6px 10px;
+}
+
+.codebat-progress-track {
+	height: 4px;
+	overflow: hidden;
+	border-radius: 2px;
+	background: var(--background-modifier-border);
+}
+
+.codebat-progress-bar {
+	width: 0;
+	height: 100%;
+	background: var(--interactive-accent);
+	transition: width 120ms linear;
+}
+
+.codebat-progress-bar.is-zero {
+	width: 0;
+}
+
+.codebat-progress-label {
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
+/* modals + settings */
+
+.codebat-modal h2 {
+	margin-top: 0;
+	font-size: 16px;
+}
+
+.codebat-modal p {
+	font-size: 13px;
+	color: var(--text-muted);
+}
+
+.codebat-modal-muted {
+	font-size: 12px;
+	color: var(--text-faint);
+}
+
+.codebat-modal-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.codebat-modal-input {
+	width: 100%;
+	margin-top: 6px;
+}
+
+.codebat-modal-error {
+	min-height: 16px;
+	margin-top: 4px;
+	font-size: 12px;
+	color: var(--text-error);
+}
+
+.codebat-settings-status {
+	margin: 4px 0 12px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	background: var(--background-secondary);
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.codebat-settings-note {
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--text-faint);
+}
+
+/* workbench: tool rail, panels and bottom tabs */
+
+.codebat-tool-strip {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	flex: 0 0 auto;
+	padding: 4px 4px 3px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.codebat-tool-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--text-faint);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.codebat-tool-button:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.codebat-tool-button.is-active {
+	background: var(--background-modifier-hover);
+	color: var(--interactive-accent);
+}
+
+.codebat-tool-button svg {
+	width: 14px;
+	height: 14px;
+}
+
+.codebat-tool-content {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: auto;
+	padding: 6px 8px 12px;
+}
+
+.codebat-tool-content.is-hidden,
+.codebat-filter.is-hidden,
+.codebat-tree.is-hidden,
+.codebat-output-scroll.is-hidden,
+.codebat-bottom-content.is-hidden,
+.codebat-editor-second.is-hidden {
+	display: none;
+}
+
+.codebat-panel-header {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin: 2px 0 6px;
+}
+
+.codebat-panel-title {
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: 0.05em;
+	color: var(--text-muted);
+	text-transform: uppercase;
+}
+
+.codebat-panel-hint {
+	font-size: 10.5px;
+	color: var(--text-faint);
+}
+
+.codebat-panel-subheader {
+	margin: 12px 0 4px;
+	font-size: 10.5px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	color: var(--text-faint);
+	text-transform: uppercase;
+}
+
+.codebat-panel-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 6px;
+}
+
+.codebat-panel-button {
+	padding: 2px 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 11px;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.codebat-panel-button:hover {
+	border-color: var(--interactive-accent);
+	color: var(--interactive-accent);
+}
+
+.codebat-panel-button.mod-cta {
+	border-color: var(--interactive-accent);
+	background: var(--interactive-accent);
+	color: var(--text-on-accent);
+}
+
+.codebat-panel-note {
+	margin: 4px 0 8px;
+	font-size: 11px;
+	line-height: 1.45;
+	color: var(--text-faint);
+}
+
+.codebat-panel-empty {
+	padding: 8px 2px;
+	font-size: 11.5px;
+	line-height: 1.5;
+	color: var(--text-faint);
+}
+
+.codebat-panel-select,
+.codebat-panel-input {
+	width: 100%;
+	margin-bottom: 6px;
+	font-size: 11.5px;
+}
+
+.codebat-panel-pre {
+	max-height: 46vh;
+	margin: 4px 0 0;
+	padding: 6px;
+	overflow: auto;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+	line-height: 1.45;
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.codebat-panel-setup {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 6px 0 10px;
+	padding: 8px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 5px;
+	background: var(--background-primary);
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
+/* packages */
+
+.codebat-package {
+	margin-bottom: 6px;
+	padding: 6px 7px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 5px;
+	background: var(--background-primary);
+}
+
+.codebat-package.is-cannot {
+	opacity: 0.72;
+}
+
+.codebat-package-top {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+
+.codebat-package-name {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.codebat-package-version {
+	font-size: 10.5px;
+	color: var(--text-faint);
+}
+
+.codebat-badge {
+	padding: 0 5px;
+	border-radius: 8px;
+	background: var(--background-modifier-hover);
+	color: var(--text-faint);
+	font-size: 9.5px;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.codebat-badge.is-offline {
+	color: var(--color-green, var(--text-success));
+}
+
+.codebat-badge.is-online {
+	color: var(--color-orange, var(--text-warning));
+}
+
+.codebat-badge.is-saved {
+	color: var(--interactive-accent);
+}
+
+.codebat-badge.is-cannot {
+	color: var(--text-error);
+}
+
+.codebat-package-summary {
+	margin-top: 2px;
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.codebat-package-reason {
+	margin-top: 3px;
+	font-size: 10.5px;
+	line-height: 1.4;
+	color: var(--text-faint);
+}
+
+.codebat-package-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 5px;
+}
+
+.codebat-package-state {
+	font-size: 10.5px;
+	color: var(--color-green, var(--text-success));
+}
+
+/* data */
+
+.codebat-table-scroll {
+	width: 100%;
+	max-width: 100%;
+	overflow-x: auto;
+}
+
+.codebat-data-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 4px 0 6px;
+}
+
+.codebat-data-card {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	padding: 4px 6px;
+	background: var(--background-secondary);
+}
+
+.codebat-data-row {
+	font-size: 10px;
+	color: var(--text-faint);
+	margin-bottom: 2px;
+}
+
+.codebat-data-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.codebat-data-field {
+	min-width: 0;
+	display: flex;
+	justify-content: space-between;
+	gap: 6px;
+	align-items: baseline;
+	font-size: 11px;
+}
+
+.codebat-data-name {
+	color: var(--text-muted);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.codebat-data-value {
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	text-align: right;
+	overflow-wrap: anywhere;
+}
+
+.codebat-data-table {
+	width: 100%;
+	margin: 4px 0 6px;
+	border-collapse: collapse;
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+}
+
+.codebat-data-table th,
+.codebat-data-table td {
+	max-width: 140px;
+	padding: 2px 5px;
+	overflow: hidden;
+	border: 1px solid var(--background-modifier-border);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-data-table th {
+	position: sticky;
+	top: 0;
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	font-weight: 600;
+}
+
+.codebat-data-table.is-scroll {
+	display: block;
+	max-width: 100%;
+	max-height: 40vh;
+	overflow: auto;
+}
+
+.codebat-settings-tab input[type="text"] {
+	flex: 1 1 320px;
+	width: 320px;
+	max-width: 100%;
+}
+
+.codebat-settings-wide {
+	width: 100%;
+	min-width: 0;
+}
+
+input.codebat-settings-wide[type="text"] {
+	flex: 1 1 320px;
+	width: 320px;
+	max-width: 100%;
+}
+
+.codebat-git-changes {
+	max-height: 220px;
+	overflow: auto;
+	margin: 4px 0 8px;
+}
+
+.codebat-git-change {
+	display: flex;
+	align-items: baseline;
+	gap: 7px;
+	padding: 2px 0;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	overflow-wrap: anywhere;
+}
+
+.codebat-git-state {
+	flex: 0 0 auto;
+	font-weight: 700;
+}
+
+.codebat-git-state.is-added {
+	color: var(--color-green, var(--text-success));
+}
+
+.codebat-git-state.is-deleted {
+	color: var(--text-error);
+}
+
+.codebat-git-confirm {
+	display: flex;
+	align-items: flex-start;
+	gap: 7px;
+	margin: 10px 0;
+	font-size: 12px;
+	line-height: 1.45;
+	color: var(--text-muted);
+}
+
+.codebat-data-image {
+	max-width: 100%;
+	margin: 4px 0 8px;
+	border-radius: 4px;
+	background: #ffffff;
+}
+
+/* outline, problems, tests, todo, bookmarks */
+
+.codebat-outline-row {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	height: 22px;
+	padding-right: 4px;
+	border-radius: 3px;
+	font-size: 11.5px;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.codebat-outline-row:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.codebat-outline-row.is-class .codebat-outline-name,
+.codebat-outline-row.is-function .codebat-outline-name {
+	color: var(--text-normal);
+}
+
+.codebat-outline-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-outline-line {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: 10px;
+}
+
+.codebat-problem {
+	margin-bottom: 4px;
+	padding: 4px 6px;
+	border-left: 2px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--background-primary);
+	cursor: pointer;
+}
+
+.codebat-problem.is-error {
+	border-left-color: var(--text-error);
+}
+
+.codebat-problem.is-warning {
+	border-left-color: var(--color-orange, var(--text-warning));
+}
+
+.codebat-problem.is-info {
+	border-left-color: var(--interactive-accent);
+}
+
+.codebat-problem-head {
+	display: flex;
+	gap: 6px;
+	font-size: 10px;
+	color: var(--text-faint);
+}
+
+.codebat-problem-message {
+	margin-top: 1px;
+	font-size: 11.5px;
+	line-height: 1.4;
+	color: var(--text-normal);
+}
+
+.codebat-problem-fix {
+	margin-top: 4px;
+	padding: 1px 6px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--background-secondary);
+	color: var(--interactive-accent);
+	font-size: 10.5px;
+	cursor: pointer;
+}
+
+.codebat-tests-summary {
+	margin: 4px 0 6px;
+	font-size: 11.5px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.codebat-test {
+	margin-bottom: 3px;
+	padding: 3px 6px;
+	border-left: 2px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--background-primary);
+	cursor: pointer;
+}
+
+.codebat-test.is-passed {
+	border-left-color: var(--color-green, var(--text-success));
+}
+
+.codebat-test.is-failed,
+.codebat-test.is-error {
+	border-left-color: var(--text-error);
+}
+
+.codebat-test.is-skipped {
+	border-left-color: var(--text-faint);
+}
+
+.codebat-test-head {
+	display: flex;
+	gap: 6px;
+	font-size: 11.5px;
+	color: var(--text-normal);
+}
+
+.codebat-test-duration {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: 10px;
+}
+
+.codebat-test-message {
+	max-height: 120px;
+	margin-top: 2px;
+	overflow: auto;
+	font-family: var(--font-monospace);
+	font-size: 10px;
+	line-height: 1.4;
+	color: var(--text-muted);
+	white-space: pre-wrap;
+}
+
+.codebat-todo,
+.codebat-bookmark {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	padding: 3px 4px;
+	border-radius: 3px;
+	font-size: 11px;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.codebat-todo:hover,
+.codebat-bookmark:hover {
+	background: var(--background-modifier-hover);
+}
+
+.codebat-todo-kind {
+	padding: 0 4px;
+	border-radius: 3px;
+	background: var(--background-modifier-hover);
+	color: var(--text-faint);
+	font-size: 9px;
+}
+
+.codebat-todo-kind.is-fixme,
+.codebat-todo-kind.is-hack {
+	color: var(--color-orange, var(--text-warning));
+}
+
+.codebat-todo-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-todo-path {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: 9.5px;
+	white-space: nowrap;
+}
+
+.codebat-bookmark-head {
+	display: flex;
+	gap: 5px;
+	width: 100%;
+}
+
+.codebat-bookmark-name {
+	color: var(--text-normal);
+}
+
+.codebat-bookmark-line {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: 10px;
+}
+
+.codebat-bookmark-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-faint);
+}
+
+.codebat-bookmark-remove {
+	margin-left: auto;
+	padding: 0 3px;
+	border: none;
+	background: transparent;
+	color: var(--text-faint);
+	cursor: pointer;
+	box-shadow: none;
+}
+
+/* bottom tabs */
+
+.codebat-bottom-tabs {
+	display: flex;
+	gap: 2px;
+	flex: 0 0 auto;
+	padding: 2px 6px;
+	overflow-x: auto;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.codebat-bottom-tab {
+	padding: 2px 7px;
+	border: none;
+	border-radius: 4px;
+	background: transparent;
+	color: var(--text-faint);
+	font-size: 10.5px;
+	cursor: pointer;
+	box-shadow: none;
+	white-space: nowrap;
+}
+
+.codebat-bottom-tab:hover {
+	color: var(--text-normal);
+}
+
+.codebat-bottom-tab.is-active {
+	background: var(--background-modifier-hover);
+	color: var(--interactive-accent);
+}
+
+.codebat-bottom-content {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	padding: 6px 10px 10px;
+}
+
+.codebat-output.is-collapsed .codebat-bottom-tabs,
+.codebat-output.is-collapsed .codebat-bottom-content {
+	display: none;
+}
+
+/* variables + debug */
+
+.codebat-variable-table {
+	display: flex;
+	flex-direction: column;
+}
+
+.codebat-variable-row {
+	display: grid;
+	grid-template-columns: minmax(70px, 0.8fr) minmax(50px, 0.5fr) minmax(0, 2fr);
+	gap: 6px;
+	align-items: start;
+	padding: 1px 4px;
+	border-radius: 3px;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.codebat-variable-row:hover {
+	background: var(--background-modifier-hover);
+}
+
+.codebat-variable-name {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-normal);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.codebat-variable-type {
+	color: var(--text-faint);
+	font-size: 10px;
+}
+
+.codebat-variable-value {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.codebat-variable-group > summary {
+	list-style: none;
+	cursor: pointer;
+}
+
+.codebat-variable-group > summary::-webkit-details-marker {
+	display: none;
+}
+
+.codebat-frame-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+}
+
+.codebat-debug-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 6px;
+}
+
+.codebat-debug-progress {
+	margin-left: auto;
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.codebat-debug-location {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 4px;
+	padding: 4px 6px;
+	border-radius: 4px;
+	background: var(--background-primary);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.codebat-debug-line {
+	color: var(--interactive-accent);
+	font-weight: 600;
+}
+
+.codebat-debug-exception {
+	color: var(--text-error);
+}
+
+.codebat-debug-frame {
+	display: flex;
+	gap: 6px;
+	padding: 1px 4px;
+	border-radius: 3px;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.codebat-debug-frame:hover {
+	background: var(--background-modifier-hover);
+}
+
+.codebat-debug-frame-line {
+	margin-left: auto;
+	color: var(--text-faint);
+	font-size: 10px;
+}
+
+.codebat-debug-locals {
+	display: flex;
+	flex-direction: column;
+}
+
+/* console */
+
+.codebat-console-log {
+	flex: 1 1 auto;
+	min-height: 80px;
+	max-height: 42vh;
+	overflow: auto;
+	padding: 4px 6px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	background: var(--background-primary);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	line-height: 1.45;
+}
+
+.codebat-console-line {
+	white-space: pre-wrap;
+	word-break: break-word;
+	color: var(--text-normal);
+}
+
+.codebat-console-line.muted {
+	color: var(--text-faint);
+}
+
+.codebat-console-line.input {
+	color: var(--interactive-accent);
+}
+
+.codebat-console-line.error {
+	color: var(--text-error);
+}
+
+.codebat-console-line.result {
+	color: var(--color-green, var(--text-success));
+}
+
+.codebat-console-form {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 6px;
+}
+
+.codebat-console-prompt {
+	color: var(--interactive-accent);
+	font-family: var(--font-monospace);
+	font-size: 12px;
+}
+
+.codebat-console-input {
+	flex: 1 1 auto;
+	font-family: var(--font-monospace);
+	font-size: 11.5px;
+}
+
+/* editor chrome */
+
+.codebat-breakpoint {
+	background: radial-gradient(circle, var(--color-red, #e5534b) 0 4px, transparent 4px);
+}
+
+.codebat-cell-line {
+	background: var(--background-secondary);
+}
+
+.codebat-cell-gutter {
+	border-left: 2px solid var(--interactive-accent);
+	opacity: 0.5;
+}
+
+.codebat-inline-output {
+	margin: 2px 0 6px 12px;
+	padding: 4px 8px;
+	overflow: auto;
+	border-left: 2px solid var(--interactive-accent);
+	border-radius: 0 4px 4px 0;
+	background: var(--background-secondary);
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	line-height: 1.45;
+	color: var(--text-normal);
+}
+
+.codebat-inline-line {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.codebat-inline-image {
+	display: block;
+	max-width: 100%;
+	max-height: 220px;
+	margin-top: 4px;
+	border-radius: 3px;
+	background: #ffffff;
+}
+
+.codebat-root.is-split .codebat-editor-wrap {
+	display: flex;
+}
+
+.codebat-root.is-split .codebat-editor {
+	flex: 1 1 50%;
+	min-width: 0;
+}
+
+.codebat-root.is-split .codebat-editor-second {
+	border-left: 1px solid var(--background-modifier-border);
+}
+
+/* dialogs */
+
+.codebat-search-form {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.codebat-search-input {
+	width: 100%;
+}
+
+.codebat-search-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.codebat-search-options label {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.codebat-search-summary {
+	margin: 8px 0 4px;
+	font-size: 11.5px;
+	color: var(--text-faint);
+}
+
+.codebat-search-results {
+	max-height: 50vh;
+	overflow: auto;
+}
+
+.codebat-search-file {
+	margin-top: 6px;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--text-muted);
+}
+
+.codebat-search-hit {
+	display: flex;
+	gap: 8px;
+	padding: 2px 6px;
+	border-radius: 3px;
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	color: var(--text-normal);
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.codebat-search-hit:hover {
+	background: var(--background-modifier-hover);
+}
+
+.codebat-search-line {
+	min-width: 34px;
+	color: var(--text-faint);
+	text-align: right;
+}
+
+.codebat-cannot-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 46vh;
+	overflow: auto;
+}
+
+.codebat-cannot-item {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	padding: 5px 7px;
+	border-left: 2px solid var(--text-error);
+	border-radius: 3px;
+	background: var(--background-secondary);
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
+.codebat-cannot-item strong {
+	color: var(--text-normal);
+}
+
+.codebat-shortcuts {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12px;
+}
+
+.codebat-shortcuts td {
+	padding: 3px 6px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	color: var(--text-muted);
+}
+
+.codebat-shortcuts kbd {
+	padding: 1px 5px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--background-secondary);
+	font-size: 11px;
+}
+
+.codebat-env-input {
+	height: 80px;
+	font-family: var(--font-monospace);
+	font-size: 11.5px;
+	resize: vertical;
+}
+
+@media (max-width: 520px) {
+	.codebat-sidebar {
+		width: 52vw;
+		min-width: 128px;
+		max-width: 52vw;
+	}
+
+	.codebat-tool-button {
+		width: 22px;
+		height: 22px;
+	}
+
+	.codebat-output {
+		height: 42%;
+	}
+
+	.codebat-file-name {
+		max-width: 120px;
+	}
+
+	.codebat-tool-content {
+		padding: 4px 4px 10px;
+	}
+
+	.codebat-data-table {
+		table-layout: fixed;
+		font-size: 9.5px;
+	}
+
+	.codebat-data-table th,
+	.codebat-data-table td {
+		max-width: 44px;
+		padding: 2px 3px;
+	}
+
+	.codebat-variable-row {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+		gap: 3px;
+		font-size: 10.5px;
+	}
+
+	.codebat-variable-type {
+		display: none;
+	}
+
+	body .modal.mod-settings {
+		width: 100vw;
+		max-width: 100vw;
+	}
+
+	body.is-mobile .modal.mod-settings:has(.codebat-settings-tab) .modal-header {
+		background: var(--background-primary);
+	}
+
+	/* Obsidian's mobile shell gives a split leaf about 330 px and leaves
+	   drawers over it. Run CodeBat full width above them, with the mobile
+	   navigation bar still available at the bottom. */
+	body.is-mobile .workspace-drawer.mod-right:has(.workspace-leaf-content[data-type="codebat-view"]) {
+		left: 0 !important;
+		width: 100vw !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-inner {
+		width: 100vw !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-header,
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-active-tab-header,
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-drawer-tab-options {
+		display: none !important;
+	}
+
+	body.is-mobile .workspace-drawer:has(.workspace-leaf-content[data-type="codebat-view"]) .workspace-leaf {
+		height: 100vh !important;
+	}
+
+	body.is-mobile .workspace-leaf-content[data-type="codebat-view"] {
+		position: fixed;
+		inset: 0 0 48px 0 !important;
+		width: 100vw;
+		height: auto !important;
+		z-index: 50;
+		background: var(--background-primary);
+	}
+
+}
+
+.codebat-root .is-hidden {
+	display: none;
+}

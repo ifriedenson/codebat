@@ -254,9 +254,9 @@ export class CodeBatView extends ItemView {
 		this.contentEl.addClass("codebat-root");
 		this.buildLayout();
 
-		// In the narrow right sidebar the tree would leave no room for code, so
-		// start collapsed there; the panel-left button brings it back.
-		if (this.contentEl.getBoundingClientRect().width < 460) {
+		// In the narrow right sidebar or on a phone the tree would leave no room
+		// for code, so start collapsed; the panel-left button brings it back.
+		if (this.isMobileLayout() || this.contentEl.getBoundingClientRect().width < 460) {
 			this.contentEl.classList.add("is-tree-hidden");
 		}
 
@@ -283,6 +283,21 @@ export class CodeBatView extends ItemView {
 		this.renderRuntimeState();
 		this.ide?.onModelChanged();
 		if (this.plugin.ide.splitEditor) this.setSplit(true);
+
+		// The first measurement can happen before Obsidian applies the phone
+		// layout, so check again after the view has its final width.
+		window.requestAnimationFrame(() => this.collapseNarrowSidebar());
+	}
+
+	private collapseNarrowSidebar(): void {
+		if (!this.contentEl.isConnected) return;
+		if (this.isMobileLayout() || this.contentEl.getBoundingClientRect().width < 460) {
+			this.contentEl.classList.add("is-tree-hidden");
+		}
+	}
+
+	private isMobileLayout(): boolean {
+		return this.contentEl.ownerDocument.body.classList.contains("is-mobile");
 	}
 
 	async onClose(): Promise<void> {
@@ -312,9 +327,9 @@ export class CodeBatView extends ItemView {
 
 	applyPreferences(): void {
 		const preferences = {
-			fontSize: this.plugin.settings.editorFontSize,
-			wordWrap: this.plugin.settings.wordWrap,
-			tabSize: this.plugin.settings.tabSize,
+			fontSize: this.plugin.config.editorFontSize,
+			wordWrap: this.plugin.config.wordWrap,
+			tabSize: this.plugin.config.tabSize,
 		};
 		if (this.editor) applyEditorPreferences(this.editor, preferences);
 		if (this.secondEditor) applyEditorPreferences(this.secondEditor, preferences);
@@ -583,9 +598,9 @@ export class CodeBatView extends ItemView {
 
 	private mountEditor(): void {
 		this.editor = createCodeBatEditor(this.editorHost, {
-			fontSize: this.plugin.settings.editorFontSize,
-			wordWrap: this.plugin.settings.wordWrap,
-			tabSize: this.plugin.settings.tabSize,
+			fontSize: this.plugin.config.editorFontSize,
+			wordWrap: this.plugin.config.wordWrap,
+			tabSize: this.plugin.config.tabSize,
 		});
 
 		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
@@ -1048,7 +1063,7 @@ export class CodeBatView extends ItemView {
 	private showProgress(visible: boolean): void {
 		this.progressEl.classList.toggle("is-hidden", !visible);
 		if (!visible) {
-			this.progressBar.setCssProps({ width: "0%" });
+			this.progressBar.addClass("is-zero");
 			this.progressLabel.setText("");
 		}
 	}
@@ -1058,6 +1073,7 @@ export class CodeBatView extends ItemView {
 			update.totalBytes > 0
 				? Math.min(100, Math.round((update.receivedBytes / update.totalBytes) * 100))
 				: null;
+		this.progressBar.removeClass("is-zero");
 		this.progressBar.setCssProps({ width: `${percent ?? 4}%` });
 		const pieces = [update.message];
 		if (update.fileCount > 0) pieces.push(`${update.fileIndex + 1}/${update.fileCount}`);
@@ -1191,9 +1207,9 @@ export class CodeBatView extends ItemView {
 		this.secondHost.classList.toggle("is-hidden", !enabled);
 		if (enabled && !this.secondEditor) {
 			this.secondEditor = createCodeBatEditor(this.secondHost, {
-				fontSize: this.plugin.settings.editorFontSize,
-				wordWrap: this.plugin.settings.wordWrap,
-				tabSize: this.plugin.settings.tabSize,
+				fontSize: this.plugin.config.editorFontSize,
+				wordWrap: this.plugin.config.wordWrap,
+				tabSize: this.plugin.config.tabSize,
 			});
 			const model = this.editor?.getModel();
 			if (model) this.secondEditor.setModel(model);

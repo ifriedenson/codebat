@@ -1,70 +1,51 @@
 import esbuild from "esbuild";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const production = process.argv.includes("--production");
 const watch = process.argv.includes("--watch");
 const outDir = ".build";
 
-const MIME_BY_EXT = {
-  ".ttf": "font/ttf",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".gif": "image/gif",
+const binaryLoader = {
+  ".ttf": "dataurl",
+  ".woff": "dataurl",
+  ".woff2": "dataurl",
+  ".svg": "dataurl",
+  ".png": "dataurl",
+  ".gif": "dataurl",
 };
 
 /**
- * Monaco ships CSS that references a codicon font by relative path. The plugin
- * must be a single main.js, so CSS is inlined into a style tag and font/icon
- * references become data URLs.
+ * Obsidian loads styles.css as the plugin stylesheet. Monaco's CSS is bundled
+ * by esbuild into main.css, then combined here. The vendor rules sit inside an
+ * @scope whose root is CodeBat's own class, so nothing leaks into other panes.
+ * Fonts stay data URLs because the release is only three files.
  */
-async function inlineCssUrls(css, directory) {
-  const matches = [...css.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)];
-  if (matches.length === 0) return css;
-  let out = "";
-  let cursor = 0;
-  for (const match of matches) {
-    const reference = match[2];
-    out += css.slice(cursor, match.index);
-    cursor = match.index + match[0].length;
-    if (/^(data:|https?:|#)/.test(reference)) {
-      out += match[0];
-      continue;
-    }
-    const file = path.resolve(directory, reference.split(/[?#]/)[0]);
-    try {
-      const bytes = await readFile(file);
-      const mime = MIME_BY_EXT[path.extname(file).toLowerCase()] ?? "application/octet-stream";
-      out += `url("data:${mime};base64,${bytes.toString("base64")}")`;
-    } catch {
-      out += match[0];
-    }
-  }
-  return out + css.slice(cursor);
+function scopeMonacoCss(css) {
+  const fontFaces = [];
+  const withoutFonts = css.replace(/@font-face\{[^{}]*\}/g, (rule) => {
+    fontFaces.push(rule);
+    return "";
+  });
+  const scoped = withoutFonts.replace(/:root\{/g, ".codebat-root{");
+  return `${fontFaces.join("\n")}\n@scope (.codebat-root) {\n${scoped}\n}`;
 }
 
-const inlineCssPlugin = {
-  name: "codebat-inline-css",
+const stylesPlugin = {
+  name: "codebat-styles",
   setup(build) {
-    build.onLoad({ filter: /\.css$/ }, async (args) => {
-      const css = await inlineCssUrls(await readFile(args.path, "utf8"), path.dirname(args.path));
-      const id = path.relative(process.cwd(), args.path).split(path.sep).join("/");
-      return {
-        loader: "js",
-        contents: `
-const id = ${JSON.stringify(id)};
-const css = ${JSON.stringify(css)};
-if (typeof document !== "undefined" && !document.querySelector('style[data-codebat-css="' + id + '"]')) {
-  const style = document.createElement("style");
-  style.setAttribute("data-codebat-css", id);
-  style.textContent = css;
-  document.head.appendChild(style);
-}
-export default css;
-`,
-      };
+    build.onEnd(async (result) => {
+      if (result.errors.length > 0) return;
+      let monacoCss;
+      try {
+        monacoCss = await readFile("main.css", "utf8");
+      } catch {
+        return;
+      }
+      const appCss = await readFile("src/styles.css", "utf8");
+      await writeFile("styles.css", `${scopeMonacoCss(monacoCss)}\n\n${appCss}`);
+      await rm("main.css", { force: true });
+      console.log("[codebat] wrote styles.css");
     });
   },
 };
@@ -110,13 +91,15 @@ await buildAuxiliary("src/runtime/pyodideWorker.ts", workerSources.pyodide);
 
 const mainOptions = {
   entryPoints: ["src/main.ts"],
-  outfile: "main.js",
+  outdir: ".",
+  entryNames: "main",
   bundle: true,
   format: "cjs",
   platform: "browser",
   target: "es2020",
   external: ["obsidian", "electron"],
-  plugins: [inlineCssPlugin, workerTextPlugin],
+  plugins: [stylesPlugin, workerTextPlugin],
+  loader: binaryLoader,
   minify: production,
   sourcemap: false,
   legalComments: "none",

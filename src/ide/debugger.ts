@@ -97,18 +97,29 @@ function parseEvent(raw: unknown): DebugEvent | null {
 	return event;
 }
 
+function arrayOrNull(value: unknown): unknown[] | null {
+	if (!Array.isArray(value)) return null;
+	const copy: unknown[] = [];
+	for (const item of value) copy.push(item);
+	return copy;
+}
+
 function eventArrayOf(parsed: unknown): unknown[] | null {
-	if (Array.isArray(parsed)) return parsed;
+	const direct = arrayOrNull(parsed);
+	if (direct) return direct;
 	if (!parsed || typeof parsed !== "object") return null;
 	const record = parsed as Record<string, unknown>;
-	if (Array.isArray(record.events)) return record.events;
+	const events = arrayOrNull(record.events);
+	if (events) return events;
 	if (record.trace && typeof record.trace === "object") {
 		const nested = record.trace as Record<string, unknown>;
-		if (Array.isArray(nested.events)) return nested.events;
+		const nestedEvents = arrayOrNull(nested.events);
+		if (nestedEvents) return nestedEvents;
 	}
 	if (record.result && typeof record.result === "object") {
 		const nested = record.result as Record<string, unknown>;
-		if (Array.isArray(nested.events)) return nested.events;
+		const nestedEvents = arrayOrNull(nested.events);
+		if (nestedEvents) return nestedEvents;
 	}
 	return null;
 }
