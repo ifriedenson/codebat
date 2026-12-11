@@ -9,6 +9,7 @@ import type { TextEdit } from "../ide/refactor";
 import type { DebugCommand, DebugEvent } from "../ide/debugger";
 import type { GitCommitOptions, GitCommitPreview, GitCommitResult } from "../ide/gitWrite";
 import type { TestRunSummary } from "../ide/testing";
+import type { DiscoveredFile } from "../ide/testDiscovery";
 import type { DatasetSummary } from "../ide/datasets";
 import type { InstalledPackage } from "../ide/packages";
 import type { TodoItem } from "../ide/todo";
@@ -47,6 +48,8 @@ export interface IdeUiState {
 	gitBusy: boolean;
 	tests: TestRunSummary | null;
 	testTarget: string;
+	testFiles: DiscoveredFile[];
+	testDiscoveryBusy: boolean;
 	data: DatasetSummary | null;
 	dataPath: string | null;
 	dataBusy: boolean;
@@ -66,6 +69,8 @@ export const EMPTY_UI_STATE: IdeUiState = {
 	gitBusy: false,
 	tests: null,
 	testTarget: "",
+	testFiles: [],
+	testDiscoveryBusy: false,
 	data: null,
 	dataPath: null,
 	dataBusy: false,
@@ -110,6 +115,10 @@ export interface IdeContext {
 	applyEdits(edits: TextEdit[]): void;
 	run(target: "file" | "cell" | "selection" | "all"): Promise<void>;
 	runTests(target?: string): Promise<void>;
+	refreshTestTree(): Promise<void>;
+	openRename(name?: string): void;
+	openExtractVariable(): void;
+	openExtractFunction(): void;
 	debugCurrent(): Promise<void>;
 	debugCommand(command: DebugCommand): void;
 	format(): Promise<void>;

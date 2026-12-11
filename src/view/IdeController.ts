@@ -22,7 +22,15 @@ import type { CodeBatView } from "./CodeBatView";
 import { EMPTY_UI_STATE, type BottomTab, type IdeContext, type IdeUiState, type ToolTab } from "./context";
 import { renderSidebar } from "./panels/sidebar";
 import { renderBottom } from "./panels/bottom";
-import { openCannotDialog, openRunConfigDialog, openSearchDialog, openShortcutsDialog } from "./dialogs";
+import {
+	openCannotDialog,
+	openExtractDialog,
+	openRenameDialog,
+	openRunConfigDialog,
+	openSearchDialog,
+	openShortcutsDialog,
+} from "./dialogs";
+import { discoverTestFiles } from "../ide/testDiscovery";
 import type { RunCallbacks } from "../runtime/PythonRuntime";
 
 export interface WorkbenchElements {
@@ -144,6 +152,9 @@ export class IdeController implements IdeContext {
 		this.markTabs();
 		this.view.setFilesVisible(tab === "files");
 		this.renderTools();
+		if (tab === "tests" && this.state.testFiles.length === 0 && !this.state.testDiscoveryBusy) {
+			void this.refreshTestTree();
+		}
 	}
 
 	setBottom(tab: BottomTab): void {
@@ -155,6 +166,9 @@ export class IdeController implements IdeContext {
 		// A run refreshes variables in the background; opening the panel asks
 		// again so a user who looks at it always sees the current interpreter.
 		if (tab === "variables") void this.refreshVariables();
+		if (tab === "tests" && this.state.testFiles.length === 0 && !this.state.testDiscoveryBusy) {
+			void this.refreshTestTree();
+		}
 	}
 
 	toolTab(): ToolTab {
@@ -465,21 +479,15 @@ export class IdeController implements IdeContext {
 					this.busyWith = null;
 					this.state.busy = null;
 					if (result.ok) this.view.appendOutput("muted", `Done in ${formatMs(result.durationMs)}`);
+					// The runtime posts output while Python runs and resolves after the
+					// worker accepts the job, so the cells must be flushed from onDone.
+					if (target !== "file" && target !== "selection") this.flushInlineOutput(stepsWithConfig);
 					this.refresh();
 				},
 			},
 			{},
 		);
 
-		if (target !== "file" && target !== "selection") {
-			for (let index = 0; index < stepsWithConfig.length; index++) {
-				const step = stepsWithConfig[index];
-				if (step.label === "Environment") continue;
-				const output = this.stepOutputs.get(index);
-				if (!output || (output.text.length === 0 && output.images.length === 0)) continue;
-				this.showInlineOutput(step.cell, output);
-			}
-		}
 		void this.refreshVariables();
 		this.refreshDiagnostics();
 	}
@@ -500,6 +508,16 @@ export class IdeController implements IdeContext {
 			label: "Console",
 		};
 		await this.runtime.run([{ cell, code, label: "Console" }], callbacks);
+	}
+
+	private flushInlineOutput(steps: readonly RunStep[]): void {
+		for (let index = 0; index < steps.length; index++) {
+			const step = steps[index];
+			if (step.label === "Environment") continue;
+			const output = this.stepOutputs.get(index);
+			if (!output || (output.text.length === 0 && output.images.length === 0)) continue;
+			this.showInlineOutput(step.cell, output);
+		}
 	}
 
 	private showInlineOutput(cell: Cell, output: StepOutput): void {
@@ -919,10 +937,13 @@ export class IdeController implements IdeContext {
 		if (!(await this.readyPython())) return;
 		this.setBottom("tests");
 		this.update({ busy: "tests", testTarget: chosen, tests: null });
-		const clean = normalizeVaultPath(chosen);
-		const file = this.app.vault.getAbstractFileByPath(clean);
+		const all = chosen === "__all__";
+		const [pathPart, ...nodeParts] = chosen.split("::");
+		const clean = all ? "" : normalizeVaultPath(pathPart);
+		const node = nodeParts.length > 0 ? `::${nodeParts.join("::")}` : "";
+		const file = clean ? this.app.vault.getAbstractFileByPath(clean) : null;
 		const root = file instanceof TFile ? dirnameOf(clean) : clean;
-		const name = file instanceof TFile ? basenameOf(clean) : "";
+		const name = file instanceof TFile ? `${basenameOf(clean)}${node}` : "";
 		try {
 			await this.syncRoot(root);
 			// pytest is in the offline runtime cache but is not a base package;
@@ -943,6 +964,46 @@ export class IdeController implements IdeContext {
 			this.notify(`pytest failed: ${error instanceof Error ? error.message : String(error)}`);
 			this.update({ busy: null });
 		}
+	}
+
+	async refreshTestTree(): Promise<void> {
+		if (this.state.testDiscoveryBusy) return;
+		this.update({ testDiscoveryBusy: true });
+		try {
+			const files: Array<{ path: string; text: string }> = [];
+			for (const path of this.vaultPaths("python")) {
+				if (!/^(test_.*|.*_test)\.py$/.test(basenameOf(path))) continue;
+				const text = await this.readText(path);
+				if (text !== null) files.push({ path, text });
+				if (files.length >= 300) break;
+			}
+			this.update({ testFiles: discoverTestFiles(files), testDiscoveryBusy: false });
+		} catch (error) {
+			this.update({ testDiscoveryBusy: false });
+			this.notify(`Could not discover tests: ${error instanceof Error ? error.message : String(error)}`);
+		}
+	}
+
+	openRename(name?: string): void {
+		const editor = this.editor();
+		const word =
+			name ??
+			(editor && editor.getPosition()
+				? editor.getModel()?.getWordAtPosition(editor.getPosition()!)?.word
+				: undefined);
+		if (!word) {
+			this.notify("Put the cursor on a name, or pick one in the outline.");
+			return;
+		}
+		openRenameDialog(this, word);
+	}
+
+	openExtractVariable(): void {
+		openExtractDialog(this, "variable");
+	}
+
+	openExtractFunction(): void {
+		openExtractDialog(this, "function");
 	}
 
 	// ------------------------------------------------------------- git

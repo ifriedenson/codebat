@@ -246,6 +246,15 @@
 .codebat-editor-wrap {
 	position: relative;
 	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+}
+
+.codebat-editor-row {
+	position: relative;
+	display: flex;
 	flex: 1 1 auto;
 	min-width: 0;
 	min-height: 0;
@@ -1667,4 +1676,145 @@ input.codebat-settings-wide[type="text"] {
 
 .codebat-root .is-hidden {
 	display: none;
+}
+
+/* 0.5.0: notebook cells, test tree, refactor previews and search replace */
+.codebat-cell-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	font-size: 12px;
+}
+.codebat-cell-bar.is-hidden { display: none; }
+.codebat-cell-label { color: var(--text-muted); margin-right: auto; }
+.codebat-cell-action {
+	font-size: 12px;
+	padding: 3px 8px;
+	border-radius: 5px;
+	background: var(--interactive-normal);
+	color: var(--text-normal);
+	border: 1px solid var(--background-modifier-border);
+	cursor: pointer;
+}
+.codebat-cell-action:hover { background: var(--interactive-hover); }
+.codebat-cell-run { cursor: pointer; }
+.codebat-cell-run::before {
+	content: "▶";
+	display: block;
+	text-align: center;
+	font-size: 9px;
+	line-height: inherit;
+	color: var(--interactive-accent);
+}
+.codebat-cell-gutter { border-top: 1px solid var(--background-modifier-border); }
+
+.codebat-test-file, .codebat-test-class {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	margin: 6px 0;
+	overflow: hidden;
+}
+.codebat-test-file-head, .codebat-test-class-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 8px;
+	cursor: pointer;
+	background: var(--background-secondary);
+	font-size: 12px;
+}
+.codebat-test-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codebat-test-count { color: var(--text-muted); }
+.codebat-test-run {
+	margin-left: auto;
+	font-size: 11px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--interactive-normal);
+	color: var(--text-normal);
+	border-radius: 4px;
+	padding: 1px 5px;
+	cursor: pointer;
+}
+.codebat-test-run:hover { background: var(--interactive-hover); }
+.codebat-test {
+	border-top: 1px solid var(--background-modifier-border);
+	padding: 5px 8px;
+	font-size: 12px;
+	cursor: pointer;
+}
+.codebat-test-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.codebat-test-main { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.codebat-test-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codebat-test-meta { display: flex; gap: 6px; }
+.codebat-test-line, .codebat-test-duration { color: var(--text-muted); font-size: 10px; }
+.codebat-test-state { flex: none; font-size: 10px; text-transform: capitalize; }
+.codebat-test-state.is-passed { color: var(--color-green); }
+.codebat-test-state.is-failed, .codebat-test-state.is-error { color: var(--color-red); }
+.codebat-test.is-passed { border-left: 3px solid var(--color-green); }
+.codebat-test.is-failed, .codebat-test.is-error { border-left: 3px solid var(--color-red); }
+.codebat-test-message {
+	margin: 6px 0 0;
+	max-height: 220px;
+	overflow: auto;
+	white-space: pre-wrap;
+	font-size: 11px;
+	color: var(--text-muted);
+	background: var(--background-primary);
+	padding: 6px;
+	border-radius: 4px;
+}
+
+.codebat-outline-rename {
+	visibility: hidden;
+	font-size: 10px;
+	margin-left: 6px;
+	padding: 0 4px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--interactive-normal);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+.codebat-outline-row:hover .codebat-outline-rename { visibility: visible; }
+@media (hover: none) {
+	.codebat-outline-rename { visibility: visible; }
+}
+
+.codebat-diff {
+	max-height: 260px;
+	overflow: auto;
+	margin: 4px 0 10px;
+	padding: 4px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	font-size: 11px;
+	line-height: 1.45;
+}
+.codebat-diff-line { white-space: pre; display: flex; gap: 4px; }
+.codebat-diff-sign { width: 10px; flex: none; color: var(--text-faint); }
+.codebat-diff-line.is-add { background: rgba(80, 200, 120, 0.14); }
+.codebat-diff-line.is-del { background: rgba(230, 80, 80, 0.14); }
+.codebat-refactor-file, .codebat-refactor-summary { margin-top: 8px; font-size: 12px; color: var(--text-muted); }
+.codebat-refactor-preview { max-height: 55vh; overflow: auto; }
+.codebat-refactor-error { color: var(--color-red); font-size: 12px; min-height: 1em; margin: 4px 0; }
+.codebat-modal-input { width: 100%; margin: 6px 0; }
+.codebat-search-replace {
+	margin-left: auto;
+	font-size: 10px;
+	padding: 0 5px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 3px;
+	background: var(--interactive-normal);
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+@media (max-width: 520px) {
+	.codebat-cell-bar { flex-wrap: wrap; gap: 4px; }
+	.codebat-cell-label { width: 100%; }
+	.codebat-cell-action { flex: 1; }
 }

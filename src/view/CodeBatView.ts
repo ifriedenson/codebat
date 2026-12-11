@@ -200,6 +200,8 @@ export class CodeBatView extends ItemView {
 	private notebookOutputs = new Map<number, NotebookOutput>();
 	private readyHandled = false;
 	private splitEnabled = false;
+	private cellBar!: HTMLElement;
+	private cellLabel!: HTMLElement;
 
 	private treeQuery = "";
 	private collapsed = new Set<string>();
@@ -395,10 +397,24 @@ export class CodeBatView extends ItemView {
 		this.installVerticalSplitter(verticalSplitter, sidebar);
 
 		const editorWrap = element("div", "codebat-editor-wrap", main);
-		this.editorHost = element("div", "codebat-editor", editorWrap);
-		this.secondHost = element("div", "codebat-editor codebat-editor-second", editorWrap);
+		this.cellBar = element("div", "codebat-cell-bar", editorWrap);
+		this.cellBar.addClass("is-hidden");
+		const editorRow = element("div", "codebat-editor-row", editorWrap);
+		this.editorHost = element("div", "codebat-editor", editorRow);
+		this.secondHost = element("div", "codebat-editor codebat-editor-second", editorRow);
+
+
+		this.cellLabel = element("span", "codebat-cell-label", this.cellBar);
+		const runCellButton = element("button", "codebat-cell-action", this.cellBar);
+		runCellButton.setText("▶ Run this cell");
+		runCellButton.setAttribute("title", "Run the cell at the cursor (Shift+Enter)");
+		runCellButton.addEventListener("click", () => void this.run("cell"));
+		const runAllButton = element("button", "codebat-cell-action", this.cellBar);
+		runAllButton.setText("▶▶ Run all cells");
+		runAllButton.setAttribute("title", "Run every cell (Ctrl+Shift+Enter)");
+		runAllButton.addEventListener("click", () => void this.run("all"));
 		this.secondHost.addClass("is-hidden");
-		this.emptyEl = element("div", "codebat-empty", editorWrap);
+		this.emptyEl = element("div", "codebat-empty", editorRow);
 		const emptyTitle = element("div", "codebat-empty-title", this.emptyEl);
 		emptyTitle.setText("No file open");
 		const emptyBody = element("div", "codebat-empty-body", this.emptyEl);
@@ -546,6 +562,24 @@ export class CodeBatView extends ItemView {
 		);
 		menu.addItem((item) =>
 			item
+				.setTitle("Rename symbol…")
+				.setIcon("pencil")
+				.onClick(() => this.ide?.openRename()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Extract variable…")
+				.setIcon("variable")
+				.onClick(() => this.ide?.openExtractVariable()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Extract function…")
+				.setIcon("braces")
+				.onClick(() => this.ide?.openExtractFunction()),
+		);
+		menu.addItem((item) =>
+			item
 				.setTitle(this.splitEnabled ? "Close the split editor" : "Split editor")
 				.setIcon("columns-2")
 				.onClick(() => this.setSplit(!this.splitEnabled)),
@@ -639,6 +673,11 @@ export class CodeBatView extends ItemView {
 			const line = event.target.position?.lineNumber;
 			const path = this.session.active;
 			if (!line || !path) return;
+			const glyph = event.target.element as HTMLElement | null;
+			if (glyph?.classList.contains("codebat-cell-run")) {
+				this.runCellAt(line);
+				return;
+			}
 			this.ide?.toggleBreakpoint(path, line);
 		});
 	}
@@ -663,6 +702,7 @@ export class CodeBatView extends ItemView {
 		this.editor.focus();
 		this.refreshBreakpoints();
 		this.refreshCellDecorations();
+		this.updateCellBar();
 	}
 
 	private onEditorChanged(): void {
@@ -675,6 +715,7 @@ export class CodeBatView extends ItemView {
 		this.ide?.clearInlineOutput();
 		this.ide?.onModelChanged();
 		this.refreshCellDecorations();
+		this.updateCellBar();
 	}
 
 	private scheduleDraft(path: string, text: string): void {
@@ -1181,20 +1222,53 @@ export class CodeBatView extends ItemView {
 		if (!this.editor) return;
 		const model = this.editor.getModel();
 		if (!model) return;
-		const markers = splitCells(model.getValue()).filter(
+		const cells = splitCells(model.getValue());
+		const markers = cells.filter(
 			(cell) => cell.markerLine > 0 && model.getLineContent(cell.markerLine).trim().startsWith("#"),
 		);
+		const hasCells = markers.length > 0;
 		this.cellDecorations = this.editor.deltaDecorations(
 			this.cellDecorations,
-			markers.map((cell) => ({
-				range: new monaco.Range(cell.markerLine, 1, cell.markerLine, 1),
-				options: {
-					isWholeLine: true,
-					className: "codebat-cell-line",
-					linesDecorationsClassName: "codebat-cell-gutter",
-				},
-			})),
+			[
+				...markers.map((cell) => ({
+					range: new monaco.Range(cell.markerLine, 1, cell.markerLine, 1),
+					options: {
+						isWholeLine: true,
+						className: "codebat-cell-line",
+						linesDecorationsClassName: "codebat-cell-gutter",
+					},
+				})),
+				...(hasCells
+					? cells
+							.filter((cell) => cell.source.trim() !== "")
+							.map((cell) => ({
+								range: new monaco.Range(cell.markerLine, 1, cell.markerLine, 1),
+								options: {
+									glyphMarginClassName: "codebat-cell-run",
+									glyphMarginHoverMessage: { value: "Run this cell" },
+								},
+							}))
+						: []),
+			],
 		);
+	}
+
+	private updateCellBar(): void {
+		if (!this.cellBar) return;
+		const path = this.session.active ?? "";
+		const text = this.editor?.getModel()?.getValue() ?? "";
+		const split = path.endsWith(".py") && text.split(/\r?\n/).some((line) => /^\s*#\s*%%/.test(line));
+		this.cellBar.classList.toggle("is-hidden", !split);
+		if (split) {
+			const count = splitCells(text).filter((cell) => cell.source.trim() !== "").length;
+			this.cellLabel.setText(`${count} cell${count === 1 ? "" : "s"}`);
+		}
+	}
+
+	runCellAt(line: number): void {
+		this.editor?.setPosition({ lineNumber: line, column: 1 });
+		this.editor?.focus();
+		void this.run("cell");
 	}
 
 	setCellOutput(index: number, output: NotebookOutput): void {

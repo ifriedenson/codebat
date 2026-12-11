@@ -98,12 +98,16 @@ export function documentSymbols(source: string): PythonSymbol[] {
 	const masked = maskPython(source).split("\n");
 	const original = source.split("\n");
 	const symbols: PythonSymbol[] = [];
+	let classIndent: number | null = null;
+	let functionIndent: number | null = null;
 
 	for (let i = 0; i < masked.length; i++) {
 		const line = masked[i];
 		if (!line.trim()) continue;
 		const indent = line.length - line.trimStart().length;
 		const depth = Math.floor(indent / 4);
+		if (functionIndent !== null && indent <= functionIndent) functionIndent = null;
+		if (classIndent !== null && indent <= classIndent) classIndent = null;
 
 		const def = DEF_PATTERN.exec(line);
 		if (def) {
@@ -115,6 +119,7 @@ export function documentSymbols(source: string): PythonSymbol[] {
 				detail: signatureFromLine(original[i], indent),
 				depth,
 			});
+			functionIndent = indent;
 			continue;
 		}
 		const klass = CLASS_PATTERN.exec(line);
@@ -127,9 +132,26 @@ export function documentSymbols(source: string): PythonSymbol[] {
 				detail: original[i].trim(),
 				depth,
 			});
+			classIndent = indent;
+			functionIndent = null;
 			continue;
 		}
-		if (indent > 0) continue;
+		if (indent > 0) {
+			if (classIndent !== null && indent > classIndent && functionIndent === null) {
+				const attribute = ASSIGN_PATTERN.exec(line);
+				if (attribute) {
+					symbols.push({
+						name: attribute[2],
+						kind: "variable",
+						line: i + 1,
+						column: indent + 1,
+						detail: original[i].trim(),
+						depth,
+					});
+				}
+			}
+			continue;
+		}
 		const from = FROM_PATTERN.exec(line);
 		if (from) {
 			for (const name of from[3].split(",")) {
@@ -369,11 +391,13 @@ export interface OutlineRow {
 }
 
 export function outlineRows(source: string): OutlineRow[] {
-	return documentSymbols(source).map((symbol) => ({
-		label: symbol.name,
-		kind: symbol.kind,
-		line: symbol.line,
-		depth: symbol.depth,
-		detail: symbol.detail,
-	}));
+	return documentSymbols(source)
+		.filter((symbol) => symbol.kind !== "import")
+		.map((symbol) => ({
+			label: symbol.name,
+			kind: symbol.kind,
+			line: symbol.line,
+			depth: symbol.depth,
+			detail: symbol.detail,
+		}));
 }

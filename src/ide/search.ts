@@ -120,6 +120,16 @@ export function renameOccurrences(path: string, text: string, name: string): Sea
 	});
 }
 
+export function replaceMatchInText(text: string, match: SearchMatch, replacement: string): string {
+	const lines = text.split(/\r?\n/);
+	const line = lines[match.line - 1];
+	if (line === undefined) return text;
+	const start = Math.max(0, Math.min(line.length, match.column - 1));
+	const end = Math.max(start, Math.min(line.length, match.endColumn - 1));
+	lines[match.line - 1] = line.slice(0, start) + replacement + line.slice(end);
+	return lines.join(text.includes("\r\n") ? "\r\n" : "\n");
+}
+
 export function replaceInText(
 	text: string,
 	occurrences: readonly SearchMatch[],

@@ -18,7 +18,9 @@ describe("parity rows", () => {
 		const byFeature = new Map(PARITY_ROWS.map((row) => [row.feature, row.state]));
 		expect(byFeature.get("Run configurations")).toBe("yes");
 		expect(byFeature.get("Notebook cells")).toBe("yes");
-		expect(byFeature.get("pytest")).toBe("yes");
+		expect(byFeature.get("Test runner")).toBe("yes");
+		expect(byFeature.get("Refactor and search")).toBe("yes");
+		expect(byFeature.get("Scope-aware rename")).toBe("partial");
 		expect(byFeature.get("Debugger")).toBe("yes");
 		expect(byFeature.get("Git")).toBe("partial");
 	});

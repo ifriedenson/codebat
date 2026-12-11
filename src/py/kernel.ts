@@ -388,7 +388,7 @@ def _tests(payload):
                 entry["message"] = str(report.longreprtext or report.longrepr or "")
 
     args = [target] if target else []
-    args += ["-q", "--tb=short", "-p", "no:cacheprovider"]
+    args += ["-q", "--tb=short", "--continue-on-collection-errors", "-p", "no:cacheprovider"]
     buffer = io.StringIO()
     previous = sys.stdout
     try:

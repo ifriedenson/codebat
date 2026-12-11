@@ -4,7 +4,7 @@ A Python and machine-learning workbench inside [Obsidian](https://obsidian.md): 
 
 No server, no account, no telemetry, no AI. After one consented runtime download, Python and the ML stack run offline.
 
-**Status: 0.4.1.** Desktop and mobile are allowed; the runtime is heavy on a phone. The exact checks for this version are in [CHANGELOG.md](CHANGELOG.md); the PyCharm comparison is in [docs/pycharm-parity.md](docs/pycharm-parity.md).
+**Status: 0.5.0.** Desktop and mobile are allowed; the runtime is heavy on a phone. The exact checks for this version are in [CHANGELOG.md](CHANGELOG.md); the PyCharm comparison is in [docs/pycharm-parity.md](docs/pycharm-parity.md).
 
 ## What it does
 
@@ -13,14 +13,14 @@ No server, no account, no telemetry, no AI. After one consented runtime download
 - **ML stack:** numpy, pandas, matplotlib, scipy, scikit-learn, statsmodels, sympy, Pillow, pytest, Black, mypy, seaborn and openpyxl load from the offline runtime cache.
 - **Packages:** installed versions and sizes, runtime cache size, one-click load or install, local `.whl` install, a kept list saved with the vault, and a clear list of packages that cannot run in WebAssembly.
 - **Data:** CSV, TSV, Excel and images with shape, columns, dtypes, null counts and the first rows. Parquet cannot work.
-- **Notebooks:** `# %%` cells with output under each cell, and `.ipynb` open/save in nbformat 4.5.
+- **Notebooks:** `# %%` cells in a plain `.py` file, with run-this-cell and run-all buttons, a run glyph on each cell and output under each cell. `.ipynb` open/save in nbformat 4.5.
 - **Debugger:** gutter breakpoints, Continue, Step over/into/out, Stop, live call stack and live variables. The Python worker pauses while the pane shows the current line.
 - **Variables:** live globals, expandable containers, dataframe table.
 - **Intelligence:** completion, definition, usages, rename, signature help, hover docs, outline.
 - **Inspections:** undefined and unused names, shadowing, PEP 8 checks, Problems panel and quick fixes.
 - **Formatting and types:** Black and mypy in WebAssembly, plus Ruff 0.17.7 checks. All three work offline from the runtime cache; Ruff results open in the Problems panel.
-- **Tests:** pytest on a file or folder, with clickable failures.
-- **Refactor and search:** extract variable/function, rename, vault-wide search.
+- **Tests:** a tree of test files, classes and tests. Run one test, one file or all; pass, fail, error, time and traceback; click a failure to jump to its line.
+- **Refactor and search:** vault-wide rename with a diff preview, extract variable/function with a diff, and search and replace one or all matches in the vault or one folder. Every change shows a confirmation.
 - **Git:** status, diff and log, plus one local commit for the open file and tracked changes. A preview and a confirmation checkbox come first. CodeBat never pushes.
 - **Console:** a Python console in the same interpreter. It is not a shell.
 - **Workbench:** TODO panel, bookmarks, shortcuts.

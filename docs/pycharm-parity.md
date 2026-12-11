@@ -1,19 +1,21 @@
 # CodeBat and PyCharm: feature parity for machine learning
 
-This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.4.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
+This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.5.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
 
-Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.4.0, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.4.0; **Partial** is a stated limit, not an open item.
+Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.5.0, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.5.0; **Partial** is a stated limit, not an open item.
 
-| PyCharm feature | CodeBat 0.4.0 | Plan | Reason |
+Counts for 0.5.0: **28 Yes**, **13 Partial** and **15 Cannot** in 56 rows. Version 0.4.0 had 26 Yes, 14 Partial and 15 Cannot in 55 rows.
+
+| PyCharm feature | CodeBat 0.5.0 | Plan | Reason |
 | --- | --- | --- | --- |
 | Monaco-class editor, Python highlighting | Yes | now | Monaco 0.52 is bundled in `main.js`. |
 | Split editor | Yes | now | A second Monaco pane on the same file, side by side. |
 | Tabs for open files | Partial | later | Files are kept in memory; the pane shows one file per editor side, with a file tree instead of a tab strip. |
-| Breadcrumbs and symbol outline | Yes | now | Monaco breadcrumbs plus the Outline panel, both fed by the same Python symbol parser. |
+| Breadcrumbs and symbol outline | Yes | now | Monaco breadcrumbs plus the Outline panel. The panel lists classes, functions, methods, module variables and class attributes in order, with nesting; it updates as the file changes. |
 | Project tree with file operations | Yes | now | Vault tree with new file, new folder, rename, delete and a filter. |
 | Run configurations (args, working directory, environment) | Yes | now | Saved per file in the plugin data; applied through a literal-only Python prelude. |
 | Run file / selection / cell | Yes | now | Toolbar, menu and keyboard shortcuts. |
-| Notebook cells with Shift+Enter | Yes | now | `# %%` cells; output appears under the cell. Variables persist between runs in one interpreter. |
+| Notebook cells with Shift+Enter | Yes | now | A plain `.py` file split by `# %%`. The cell bar runs the current cell or all cells, and each cell has a run glyph. Output appears under its cell. Variables persist between runs in one interpreter; the file stays plain Python. |
 | Open and save `.ipynb` | Yes | now | nbformat 4.5, code, markdown and raw cells, text and PNG outputs. |
 | Debugger with breakpoints and stepping | Yes | now | Gutter breakpoints, step over/into/out, continue and stop. The worker pauses with `SharedArrayBuffer` and `Atomics.wait`; the call stack and locals are live. |
 | Conditional and log breakpoints | Partial | later | Live pause exists. A condition or log expression needs a new UI and a tracer rule for each breakpoint. |
@@ -21,7 +23,8 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | DataFrame/array viewer like PyCharm's | Partial | later | Dataframe table and first 200 rows. No cell editing, no charts inside the table. |
 | Code completion | Yes | now | Standard library, installed packages and names from the open file. Not type-inferred class members. |
 | Go to definition | Partial | now | Functions, classes and variables in the open file; standard library names show their docs instead. |
-| Find usages, rename | Partial | now | Whole-word search in the open file, with strings and comments ignored. Cross-file rename is a search-and-replace preview, not a refactoring engine. |
+| Vault-wide rename with preview | Yes | now | Put the cursor on a name or use the Outline button. CodeBat finds whole-word Python uses in the vault, ignores strings and comments, shows a diff and waits for confirmation. |
+| Scope-aware rename | Partial | later | The rename is name-based across Python files, not a resolved-scope engine. A local name and a global name with the same spelling change together. |
 | Signature help and hover docs | Yes | now | Local signatures offline; hover asks Python's `inspect` when the runtime is ready. |
 | Parameter hints for library calls | Partial | now | Python `inspect.signature` when the runtime is ready. |
 | Inspections: undefined, unused, shadowing | Yes | now | Offline linter with quick fixes. |
@@ -30,11 +33,11 @@ Legend: **Yes** = works today. **Partial** = works with a limit that the UI stat
 | Black formatting | Yes | now | Black 24.4.2 is in the offline runtime. Its pure-Python wheel and dependencies are unpacked into a private site folder on first use, with no network. |
 | mypy type checking | Yes | now | mypy 1.9.0 and its two pure dependencies are in the offline runtime. It loads from the cache on first use; errors appear in the Problems panel. |
 | Ruff checks | Yes | now | Ruff 0.17.7 runs as WebAssembly from cached glue and wasm. It uses E4, E7, E9 and F rules and reports in the Problems panel. |
-| pytest: run a file or folder, click a failure | Yes | now | pytest 8.1.1 ships in the offline runtime. Pass/fail counts, durations and the failure text; click to jump to the line. |
+| Test runner tree | Yes | now | Finds `test_*.py` and `*_test.py` without starting Python. Shows files, classes and tests in a tree. Run one test, one file or all through pytest 8.1.1 in the offline runtime. Each row shows pass, fail, error or skip, the time taken, and the traceback; click a failure to jump to its line. |
 | Test coverage report | Partial | later | `coverage.py` can run from the Python console; there is no coverage view. |
-| Extract variable / extract function | Yes | now | Text edits with a preview; free names become parameters. |
-| Rename symbol | Partial | now | See find usages. |
-| Search across the vault | Yes | now | Text or regex, case and whole-word options, clickable results. |
+| Extract variable / extract function | Yes | now | Select an expression or lines, name it, inspect the diff, then confirm. Free names become function parameters. |
+| Rename symbol | Yes | now | See vault-wide rename with preview. |
+| Search and replace across the vault | Yes | now | Search the whole vault or one folder, with text or regex, case and whole-word options. Results group by file with the line and its text; click to open. Replace one match or all matches after a confirmation that states the file and match counts. |
 | Git status and diff | Yes | now | Read from the vault's `.git` with the browser's own decompression; no Git binary. |
 | Git stage and commit | Yes | now | One local commit for the open file and tracked changes. A preview, author fields and a confirmation checkbox come first. CodeBat updates the branch ref and index, never pushes, and never changes Git config. |
 | Python console | Yes | now | Argues with the same interpreter, keeps variables. It is not a shell. |

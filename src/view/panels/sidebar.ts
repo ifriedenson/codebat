@@ -1,6 +1,6 @@
 import { Notice, TFile } from "obsidian";
 import { formatBytes } from "../../core/output";
-import { basenameOf, dirnameOf } from "../../core/paths";
+import { basenameOf } from "../../core/paths";
 import {
 	addSaved,
 	BASE_PACKAGE_NAMES,
@@ -12,7 +12,7 @@ import {
 import { outlineRows } from "../../ide/intelligence";
 import { inspectPython } from "../../ide/inspections";
 import { bookmarksForPath, toggleBookmark } from "../../ide/bookmarks";
-import { pytestLocation, summarize } from "../../ide/testing";
+import { summarize, type TestCaseResult } from "../../ide/testing";
 import { shapeLabel } from "../../ide/datasets";
 import type { ToolTab, IdeContext } from "../context";
 import { openCommitDialog } from "../dialogs";
@@ -231,6 +231,14 @@ function renderOutline(container: HTMLElement, ctx: IdeContext): void {
 		item.addEventListener("click", () => {
 			void ctx.openPath(active.path, row.line);
 		});
+		if (row.kind !== "variable") {
+			const rename = item.createEl("button", { cls: "codebat-outline-rename", text: "Rename" });
+			rename.setAttribute("aria-label", `Rename ${row.label} in the vault`);
+			rename.addEventListener("click", (event) => {
+				event.stopPropagation();
+				ctx.openRename(row.label);
+			});
+		}
 	}
 }
 
@@ -284,50 +292,100 @@ function renderProblems(container: HTMLElement, ctx: IdeContext): void {
 
 export function renderTests(container: HTMLElement, ctx: IdeContext): void {
 	panelHeader(container, "Tests");
-	const active = ctx.active();
-	const defaultTarget = active ? `${dirnameOf(active.path) ? `${dirnameOf(active.path)}/` : ""}${basenameOf(active.path)}` : "";
-	const input = container.createEl("input", {
-		type: "text",
-		cls: "codebat-panel-input",
-	});
-	input.placeholder = "A test file or folder in the vault";
-	input.value = ctx.state.testTarget || defaultTarget;
-	input.addEventListener("change", () => {
-		ctx.state.testTarget = input.value.trim();
-	});
 	const actions = el("div", "codebat-panel-actions", container);
-	actionButton(actions, "Run tests", () => void ctx.runTests(input.value.trim() || undefined), true);
-	smallNote(container, "pytest runs inside the offline runtime. Click a failure to jump to its line.");
+	actionButton(actions, "Discover", () => void ctx.refreshTestTree());
+	actionButton(actions, "Run all", () => void ctx.runTests("__all__"), true);
+	smallNote(container, "pytest runs inside the offline runtime. Run one test, one file or all tests. Click a failure to jump to its line.");
 
-	if (ctx.state.busy === "tests") {
-		smallNote(container, "Running pytest…");
-		return;
-	}
+	if (ctx.state.testDiscoveryBusy) smallNote(container, "Finding test files…");
+	if (ctx.state.busy === "tests") smallNote(container, "Running pytest…");
+
 	const summary = ctx.state.tests;
-	if (!summary) {
-		empty(container, "No test run yet.");
-		return;
-	}
-	const head = el("div", "codebat-tests-summary", container);
-	head.setText(summarize(summary));
-	if (summary.total === 0) {
-		smallNote(container, truncate(summary.raw.split("\n").slice(-8).join("\n"), 800));
-		return;
-	}
-	for (const item of summary.cases) {
-		const row = el("div", `codebat-test is-${item.outcome}`, container);
-		const top = el("div", "codebat-test-head", row);
-		top.createSpan({ cls: "codebat-test-name", text: item.name });
-		top.createSpan({ cls: "codebat-test-duration", text: `${Math.round(item.durationMs)} ms` });
-		const line = item.line ?? pytestLocation(item.message, item.file);
-		if (item.outcome !== "passed") {
-			row.createDiv({ cls: "codebat-test-message", text: truncate(item.message, 600) });
+	if (summary) {
+		const head = el("div", "codebat-tests-summary", container);
+		head.setText(summarize(summary));
+		if (summary.total === 0) {
+			smallNote(container, truncate(summary.raw.split("\n").slice(-8).join("\n"), 800));
+		} else if (summary.raw.includes("ERROR collecting")) {
+			smallNote(container, "Some test modules did not import. Run one file to see its traceback.");
 		}
-		row.addEventListener("click", () => {
-			const path = item.file.replace(/^\/vault\//, "");
-			const target = path || active?.path;
-			if (target) void ctx.openPath(target, line ?? 1);
+	}
+
+	if (ctx.state.testFiles.length === 0) {
+		if (!ctx.state.testDiscoveryBusy) empty(container, "No test_*.py or *_test.py files with tests in this vault.");
+		return;
+	}
+
+	const results = new Map((summary?.cases ?? []).map((item) => [item.nodeId, item]));
+	for (const file of ctx.state.testFiles) {
+		const fileBox = container.createEl("details", { cls: "codebat-test-file" });
+		fileBox.open = true;
+		const fileHead = fileBox.createEl("summary", { cls: "codebat-test-file-head" });
+		fileHead.createSpan({ cls: "codebat-test-file-name", text: file.path });
+		fileHead.createSpan({ cls: "codebat-test-count", text: `${file.total}` });
+		const runFile = fileHead.createEl("button", { cls: "codebat-test-run", text: "▶ File" });
+		runFile.setAttribute("aria-label", `Run tests in ${file.path}`);
+		runFile.addEventListener("click", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			void ctx.runTests(file.path);
 		});
+
+		for (const test of file.tests) renderTestRow(fileBox, file.path, test.name, test.nodeId, test.line, results, ctx);
+		for (const klass of file.classes) {
+			const classBox = fileBox.createEl("details", { cls: "codebat-test-class" });
+			classBox.open = true;
+			const classHead = classBox.createEl("summary", { cls: "codebat-test-class-head" });
+			classHead.createSpan({ cls: "codebat-test-class-name", text: klass.name });
+			classHead.createSpan({ cls: "codebat-test-count", text: `${klass.tests.length}` });
+			for (const test of klass.tests) renderTestRow(classBox, file.path, test.name, test.nodeId, test.line, results, ctx);
+		}
+	}
+}
+
+function relativeResult(
+	results: Map<string, TestCaseResult>,
+	path: string,
+	nodeId: string,
+): TestCaseResult | undefined {
+	const short = nodeId.split("::").slice(1).join("::");
+	const base = path.split("/").pop() ?? path;
+	for (const item of results.values()) {
+		const itemShort = item.nodeId.split("::").slice(1).join("::");
+		const itemBase = item.file.split("/").pop() ?? item.file;
+		if (itemShort === short && (itemBase === base || item.nodeId.endsWith(nodeId))) return item;
+	}
+	return undefined;
+}
+
+function renderTestRow(
+	parent: HTMLElement,
+	path: string,
+	name: string,
+	nodeId: string,
+	line: number,
+	results: Map<string, TestCaseResult>,
+	ctx: IdeContext,
+): void {
+	const result = results.get(nodeId) ?? relativeResult(results, path, nodeId);
+	const row = el("div", `codebat-test is-${result?.outcome ?? "idle"}`, parent);
+	const top = el("div", "codebat-test-head", row);
+	const run = top.createEl("button", { cls: "codebat-test-run", text: "▶" });
+	run.setAttribute("aria-label", `Run ${name}`);
+	run.addEventListener("click", (event) => {
+		event.stopPropagation();
+		void ctx.runTests(nodeId);
+	});
+	const main = top.createDiv({ cls: "codebat-test-main" });
+	main.createSpan({ cls: "codebat-test-name", text: name });
+	const meta = main.createSpan({ cls: "codebat-test-meta" });
+	meta.createSpan({ cls: "codebat-test-line", text: `line ${line}` });
+	if (result) meta.createSpan({ cls: "codebat-test-duration", text: `${Math.round(result.durationMs)} ms` });
+	if (result) top.createSpan({ cls: `codebat-test-state is-${result.outcome}`, text: result.outcome });
+	row.addEventListener("click", () => void ctx.openPath(path, result?.line ?? line));
+	if (result && (result.outcome === "failed" || result.outcome === "error") && result.message) {
+		const message = row.createEl("pre", { cls: "codebat-test-message" });
+		message.setText(result.message);
 	}
 }
 

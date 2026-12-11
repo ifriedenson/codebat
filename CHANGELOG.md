@@ -2,6 +2,32 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.5.0 — 2026-12-11
+
+This release closes the five PyCharm gaps a Python user notices in the test runner, find and replace, outline, refactors and notebook cells.
+
+### Added
+
+- Test runner tree. CodeBat finds `test_*.py` and `*_test.py` without starting Python and shows files, classes and tests in a tree. Run one test, one file or all tests through Pyodide. Each row shows pass, fail, error or skip, the time it took and its traceback; click a failure to jump to the line. The pytest run continues after a module import error so the other files still report.
+- Project-wide search and replace. Search the whole vault or one folder, with text or a regular expression, case and whole-word options. Results group by file with the line and its text; click to open at the line. Replace one match or all matches after a confirmation that states the file and match counts. Open files stay in sync.
+- Vault-wide rename with a diff preview. Put the cursor on a name, or use the Rename button in the Outline. CodeBat finds whole-word uses in Python files, ignores strings and comments, shows the diff and waits for confirmation. The same dialog is available from the pane menu.
+- Extract variable and extract function dialogs with a live diff and confirmation. They use the existing refactor engine, now wired to the menu and the editor selection.
+- Notebook cell bar and run glyph. A `.py` file with `# %%` shows the cell count, Run this cell and Run all cells above the editor, and a run glyph on each cell. Output appears under its cell. The file remains plain Python; there is no new format and no JSON.
+- Outline variables and nesting. The Outline lists top-level variables and class attributes as well as classes, methods and functions, with nesting. It refreshes on each model change.
+
+### Fixed
+
+- Cell output under the editor now appears after a run. The runtime resolves when the worker accepts a job, not when Python finishes, so the cells are flushed from the run's `onDone`.
+- The cell bar sits above the editor in its own row instead of becoming a left-hand flex item.
+- Multi-class `addClass` calls in the search and refactor dialogs are split; Obsidian 1.16 rejects a class token with a space.
+- Test results map to the discovered tree when pytest reports a path relative to the run folder, not the vault.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 312 unit tests in 29 files, production build.
+- The Xvfb visual pass uses Obsidian 1.15.1 at 1280×800 with `isMobile=false` and 390×844 with `isMobile=true`, in light and dark. Every screenshot was opened and checked. Screenshots are in `docs/screenshots/0.5.0/visual/`.
+- In the live pane: a three-cell file ran with output under all three cells, the test tree ran 4 passed and 2 failed with times and tracebacks, a failed row jumped to its line, folder search returned 2 matches in 1 file, replace one changed one file, rename previewed 8 edits in 3 files, and extract variable applied a diff.
+
 ## 0.4.1 — 2026-12-11
 
 This release clears every finding in Obsidian's automated scan of 0.3.1. The settings tab uses Obsidian's declarative API, Monaco's stylesheet ships inside `styles.css`, and the runtime guard keeps mobile from importing desktop-only Node modules.
