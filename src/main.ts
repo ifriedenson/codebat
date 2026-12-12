@@ -79,6 +79,18 @@ export default class CodeBatPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "rename-symbol",
+			name: "Rename the name at the cursor",
+			callback: () => void this.withActiveView((view) => view.ideContext().openRename()),
+		});
+
+		this.addCommand({
+			id: "undo-rename",
+			name: "Undo the last rename",
+			callback: () => void this.withActiveView((view) => void view.ideContext().undoLastRename()),
+		});
+
+		this.addCommand({
 			id: "search-vault",
 			name: "Search the vault",
 			callback: () => void this.withActiveView((view) => view.openSearch()),

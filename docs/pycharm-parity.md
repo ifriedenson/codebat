@@ -1,12 +1,12 @@
 # CodeBat and PyCharm: feature parity for machine learning
 
-This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.5.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
+This page lists the PyCharm features a user looks for when they open CodeBat, whether 0.6.0 has them, and the plan. "Cannot" rows also appear in CodeBat's UI, in the **What CodeBat cannot do** dialog and beside the greyed-out package entries, so nobody waits for a feature that will never arrive.
 
-Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.5.0, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.5.0; **Partial** is a stated limit, not an open item.
+Legend: **Yes** = works today. **Partial** = works with a limit that the UI states. **Cannot** = impossible under CodeBat's rules (offline, no server, browser-only, no AI, no telemetry). Plan: **now** = in 0.6.0, **later** = possible but not built, **never** = conflicts with the rules. Every row with plan **now** is built in 0.6.0; **Partial** is a stated limit, not an open item.
 
-Counts for 0.5.0: **28 Yes**, **13 Partial** and **15 Cannot** in 56 rows. Version 0.4.0 had 26 Yes, 14 Partial and 15 Cannot in 55 rows.
+Counts for 0.6.0: **29 Yes**, **12 Partial** and **15 Cannot** in 56 rows. Version 0.5.0 had 28 Yes, 13 Partial and 15 Cannot in 56 rows.
 
-| PyCharm feature | CodeBat 0.5.0 | Plan | Reason |
+| PyCharm feature | CodeBat 0.6.0 | Plan | Reason |
 | --- | --- | --- | --- |
 | Monaco-class editor, Python highlighting | Yes | now | Monaco 0.52 is bundled in `main.js`. |
 | Split editor | Yes | now | A second Monaco pane on the same file, side by side. |
@@ -23,8 +23,8 @@ Counts for 0.5.0: **28 Yes**, **13 Partial** and **15 Cannot** in 56 rows. Versi
 | DataFrame/array viewer like PyCharm's | Partial | later | Dataframe table and first 200 rows. No cell editing, no charts inside the table. |
 | Code completion | Yes | now | Standard library, installed packages and names from the open file. Not type-inferred class members. |
 | Go to definition | Partial | now | Functions, classes and variables in the open file; standard library names show their docs instead. |
-| Vault-wide rename with preview | Yes | now | Put the cursor on a name or use the Outline button. CodeBat finds whole-word Python uses in the vault, ignores strings and comments, shows a diff and waits for confirmation. |
-| Scope-aware rename | Partial | later | The rename is name-based across Python files, not a resolved-scope engine. A local name and a global name with the same spelling change together. |
+| Vault-wide rename with preview | Yes | now | F2 or Shift+F6, or the Outline button. Python's own `ast` resolves the name, the panel lists every file and line it would change, and nothing is written until Apply. |
+| Scope-aware rename | Yes | now | The name at the caret is resolved as a local, parameter, module name, definition or import. Only bound uses change: a shadowed local, an attribute, a keyword argument and a string stay as they are. Module-level renames follow `from x import name`, `import x.y as name` and `import x` + `x.name` into other vault files. `getattr`, `globals`, `exec`, `**` key unpacking, `from x import *` and builtins are refused with the reason. Whole rename undone in one step from the menu or the command palette. |
 | Signature help and hover docs | Yes | now | Local signatures offline; hover asks Python's `inspect` when the runtime is ready. |
 | Parameter hints for library calls | Partial | now | Python `inspect.signature` when the runtime is ready. |
 | Inspections: undefined, unused, shadowing | Yes | now | Offline linter with quick fixes. |
@@ -36,7 +36,7 @@ Counts for 0.5.0: **28 Yes**, **13 Partial** and **15 Cannot** in 56 rows. Versi
 | Test runner tree | Yes | now | Finds `test_*.py` and `*_test.py` without starting Python. Shows files, classes and tests in a tree. Run one test, one file or all through pytest 8.1.1 in the offline runtime. Each row shows pass, fail, error or skip, the time taken, and the traceback; click a failure to jump to its line. |
 | Test coverage report | Partial | later | `coverage.py` can run from the Python console; there is no coverage view. |
 | Extract variable / extract function | Yes | now | Select an expression or lines, name it, inspect the diff, then confirm. Free names become function parameters. |
-| Rename symbol | Yes | now | See vault-wide rename with preview. |
+| Rename symbol | Yes | now | See scope-aware rename. F2 and Shift+F6 open the panel; the pane menu has the undo. |
 | Search and replace across the vault | Yes | now | Search the whole vault or one folder, with text or regex, case and whole-word options. Results group by file with the line and its text; click to open. Replace one match or all matches after a confirmation that states the file and match counts. |
 | Git status and diff | Yes | now | Read from the vault's `.git` with the browser's own decompression; no Git binary. |
 | Git stage and commit | Yes | now | One local commit for the open file and tracked changes. A preview, author fields and a confirmation checkbox come first. CodeBat updates the branch ref and index, never pushes, and never changes Git config. |

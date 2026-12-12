@@ -9,7 +9,27 @@ import {
 } from "../ide/search";
 import { PARITY_ROWS, cannotRows } from "../ide/parity";
 import { formatArguments, parseArguments } from "../ide/runConfigs";
-import { planRename, RenameError } from "../ide/rename";
+import {
+	applyScopeRename,
+	checkNewName,
+	countEdits,
+	withinAnalyseLimit,
+	toCodePointColumn,
+	MAX_RENAME_FILES,
+	type PythonFile,
+	type RenameRefusal,
+	type ScopeRenamePlan,
+	type ScopeRenameResponse,
+} from "../ide/rename";
+import {
+	fileHeading,
+	fill,
+	kindText,
+	panelText,
+	refusalText,
+	summaryText,
+	uiLanguage,
+} from "../ide/locale";
 import { diffLines, previewLines } from "../ide/diff";
 import { extractFunction, extractVariable, RefactorError, type Selection } from "../ide/refactor";
 import { basenameOf, dirnameOf } from "../core/paths";
@@ -63,6 +83,7 @@ export function openShortcutsDialog(ctx: IdeContext): void {
 		["Ctrl/Cmd + Shift + L", "Run the selection"],
 		["Ctrl/Cmd + S", "Save"],
 		["Ctrl/Cmd + Shift + F", "Search the vault"],
+		["F2 / Shift + F6", "Rename the name at the cursor"],
 		["Ctrl/Cmd + Alt + L", "Format with Black"],
 		["Ctrl/Cmd + Alt + D", "Debug the file"],
 		["Ctrl/Cmd + Alt + V", "Variables"],
@@ -354,75 +375,195 @@ export function openSearchDialog(ctx: IdeContext): void {
 	window.setTimeout(() => input.focus(), 30);
 }
 
-export function openRenameDialog(ctx: IdeContext, name: string): void {
+function nameProblemText(language: ReturnType<typeof uiLanguage>, problem: string | null): string {
+	switch (problem) {
+		case "empty":
+			return panelText(language, "problem_empty");
+		case "syntax":
+			return panelText(language, "problem_syntax");
+		case "keyword":
+			return panelText(language, "problem_keyword");
+		case "same":
+			return panelText(language, "problem_same");
+		default:
+			return "";
+	}
+}
+
+/** Why CodeBat will not do this rename, in the language of the interface. */
+export function openRenameRefusal(ctx: IdeContext, refusal: RenameRefusal): void {
+	const language = uiLanguage();
+	const modal = new Modal(ctx.app);
+	const { contentEl } = modal;
+	contentEl.addClass("codebat-modal");
+	contentEl.addClass("codebat-rename-modal");
+	new Setting(contentEl).setName(panelText(language, "refusedTitle")).setHeading();
+	contentEl.createEl("p", { cls: "codebat-modal-muted", text: refusalText(language, refusal) });
+	const buttons = buttonRow(contentEl);
+	const close = buttons.createEl("button", { text: panelText(language, "close"), cls: "mod-cta" });
+	close.addEventListener("click", () => modal.close());
+	modal.open();
+	window.setTimeout(() => close.focus(), 30);
+}
+
+async function readPythonFiles(ctx: IdeContext, paths: readonly string[]): Promise<PythonFile[]> {
+	const active = ctx.active();
+	const files: PythonFile[] = [];
+	for (const path of paths) {
+		const source = path === active?.path ? active.text : await ctx.readText(path);
+		if (source !== null) files.push({ path, source });
+	}
+	if (active && !files.some((file) => file.path === active.path)) {
+		files.push({ path: active.path, source: active.text });
+	}
+	return files;
+}
+
+/**
+ * F2 / Shift+F6: ask Python what the name at the caret means, show every
+ * proposed edit, and write nothing until Apply.
+ */
+export function openScopeRenameDialog(ctx: IdeContext, position: { line: number; column: number }): void {
 	void (async () => {
-		new Notice(`Reading Python files to rename ${name}…`);
-		const files: Array<{ path: string; text: string }> = [];
-		for (const path of ctx.vaultPaths("python").slice(0, 1500)) {
-			const text = path === ctx.active()?.path ? ctx.active()?.text ?? null : await ctx.readText(path);
-			if (text !== null) files.push({ path, text });
+		const active = ctx.active();
+		const editor = ctx.editor();
+		if (!active || !editor) {
+			new Notice("Open a file first.");
+			return;
 		}
-		const modal = new Modal(ctx.app);
-		const { contentEl } = modal;
-		contentEl.addClass("codebat-modal");
-		contentEl.addClass("codebat-refactor-modal");
-		new Setting(contentEl).setName(`Rename ${name}`).setHeading();
-		contentEl.createEl("p", {
-			cls: "codebat-modal-muted",
-			text: "This renames whole-word uses in Python code across the vault. Strings and comments are not changed. Preview the diff before you apply it.",
-		});
-		const input = contentEl.createEl("input", { type: "text", cls: "codebat-modal-input" });
-		input.placeholder = "New name";
-		input.value = name;
-		const preview = contentEl.createDiv({ cls: "codebat-refactor-preview" });
-		const error = contentEl.createDiv({ cls: "codebat-refactor-error" });
-		const buttons = buttonRow(contentEl);
-		const cancel = buttons.createEl("button", { text: "Cancel" });
-		cancel.addEventListener("click", () => modal.close());
-		const previewButton = buttons.createEl("button", { text: "Preview" });
-		const apply = buttons.createEl("button", { text: "Apply", cls: "mod-cta" });
-		apply.disabled = true;
-		let plan: ReturnType<typeof planRename> | null = null;
-		const update = (): void => {
-			preview.empty();
-			error.setText("");
-			apply.disabled = true;
-			plan = null;
-			try {
-				plan = planRename(files, name, input.value);
-			} catch (caught) {
-				error.setText(caught instanceof RenameError ? caught.message : String(caught));
+		const language = uiLanguage();
+		const lineText = editor.getModel()?.getLineContent(position.line) ?? "";
+		const column = toCodePointColumn(lineText, position.column);
+
+		if (!(await ctx.readyPython())) {
+			openRenameRefusal(ctx, { code: "python_off", data: {} });
+			return;
+		}
+
+		const paths = ctx.vaultPaths("python");
+		if (paths.length > MAX_RENAME_FILES) {
+			openRenameRefusal(ctx, { code: "too_large", data: {} });
+			return;
+		}
+		const notice = new Notice(panelText(language, "loading"), 0);
+		try {
+			const files = await readPythonFiles(ctx, paths);
+			if (!withinAnalyseLimit(files)) {
+				openRenameRefusal(ctx, { code: "too_large", data: {} });
 				return;
 			}
-			const head = preview.createDiv({ cls: "codebat-refactor-summary" });
-			head.setText(`${plan.total} edit${plan.total === 1 ? "" : "s"} in ${plan.files.length} file${plan.files.length === 1 ? "" : "s"}`);
-			for (const file of plan.files) {
-				preview.createDiv({ cls: "codebat-refactor-file", text: `${file.path} · ${file.matches.length} edit${file.matches.length === 1 ? "" : "s"}` });
-				renderDiff(preview, file.before, file.after);
+			const result = await ctx.request<ScopeRenameResponse>("rename.plan", {
+				path: active.path,
+				line: position.line,
+				column,
+				files,
+			});
+			if (!result || typeof result !== "object" || !("ok" in result)) {
+				new Notice("Python did not answer the rename.");
+				return;
 			}
-			apply.disabled = false;
-		};
-		previewButton.addEventListener("click", update);
-		input.addEventListener("keydown", (event) => {
-			if (event.key === "Enter") update();
-		});
-		apply.addEventListener("click", () => {
-			if (!plan) return;
-			const chosen = plan;
-			apply.disabled = true;
-			void (async () => {
-				const activePath = ctx.active()?.path;
-				for (const file of chosen.files) {
-					await ctx.writeText(file.path, file.after);
-					if (file.path === activePath) ctx.setEditorText(file.after);
-				}
-				modal.close();
-				new Notice(`Renamed ${chosen.name} to ${chosen.newName} in ${chosen.files.length} files.`);
-			})();
-		});
-		modal.open();
-		window.setTimeout(() => input.select(), 30);
+			if (!result.ok) {
+				openRenameRefusal(ctx, result.refusal);
+				return;
+			}
+			showRenamePanel(ctx, result, files);
+		} catch (error) {
+			new Notice(`The rename could not run: ${error instanceof Error ? error.message : String(error)}`);
+		} finally {
+			notice.hide();
+		}
 	})();
+}
+
+function showRenamePanel(
+	ctx: IdeContext,
+	plan: ScopeRenamePlan & { ok: true },
+	sources: PythonFile[],
+): void {
+	const language = uiLanguage();
+	const modal = new Modal(ctx.app);
+	const { contentEl } = modal;
+	contentEl.addClass("codebat-modal");
+	contentEl.addClass("codebat-refactor-modal");
+	contentEl.addClass("codebat-rename-modal");
+	new Setting(contentEl)
+		.setName(fill(panelText(language, "title"), { name: plan.name }))
+		.setHeading();
+	contentEl.createEl("p", { cls: "codebat-modal-muted", text: kindText(language, plan.kind, plan.owner) });
+	contentEl.createEl("label", { cls: "codebat-rename-label", text: panelText(language, "heading") });
+	const input = contentEl.createEl("input", { type: "text", cls: "codebat-modal-input" });
+	input.value = plan.name;
+	contentEl.createEl("p", { cls: "codebat-modal-muted", text: panelText(language, "note") });
+
+	const summary = contentEl.createDiv({ cls: "codebat-refactor-summary" });
+	const error = contentEl.createDiv({ cls: "codebat-refactor-error" });
+	const list = contentEl.createDiv({ cls: "codebat-refactor-preview codebat-rename-list" });
+	const buttons = buttonRow(contentEl);
+	const cancel = buttons.createEl("button", { text: panelText(language, "cancel") });
+	cancel.addEventListener("click", () => modal.close());
+	const apply = buttons.createEl("button", { text: panelText(language, "apply"), cls: "mod-cta" });
+	apply.disabled = true;
+
+	let preview = applyScopeRename(sources, plan.edits, plan.name);
+	let chosen = plan.name;
+
+	const update = (): void => {
+		error.setText("");
+		list.empty();
+		const check = checkNewName(plan.name, input.value);
+		if (!check.ok) {
+			preview = [];
+			summary.setText("");
+			apply.disabled = true;
+			error.setText(nameProblemText(language, check.problem));
+			return;
+		}
+		chosen = check.name;
+		preview = applyScopeRename(sources, plan.edits, chosen);
+		const edits = countEdits(preview);
+		summary.setText(summaryText(language, edits, preview.length));
+		list.createDiv({ cls: "codebat-rename-heading", text: panelText(language, "changes") });
+		for (const file of preview) {
+			list.createDiv({ cls: "codebat-refactor-file", text: fileHeading(language, file.path, file.changes.length) });
+			for (const change of file.changes) {
+				const row = list.createDiv({ cls: "codebat-rename-row" });
+				row.createSpan({ cls: "codebat-rename-place", text: String(change.line) });
+				const lines = row.createDiv({ cls: "codebat-rename-lines" });
+				lines.createDiv({ cls: "codebat-rename-old", text: change.before });
+				lines.createDiv({ cls: "codebat-rename-new", text: change.after });
+			}
+		}
+		apply.disabled = edits === 0;
+	};
+
+	input.addEventListener("input", update);
+	input.addEventListener("keydown", (event) => {
+		if (event.key === "Enter" && !apply.disabled) apply.click();
+	});
+	apply.addEventListener("click", () => {
+		if (preview.length === 0) return;
+		const files = preview;
+		const newName = chosen;
+		apply.disabled = true;
+		cancel.disabled = true;
+		void (async () => {
+			try {
+				await ctx.applyRename(files, plan.name, newName);
+				modal.close();
+			} catch (caught) {
+				apply.disabled = false;
+				cancel.disabled = false;
+				error.setText(`The rename could not be written: ${caught instanceof Error ? caught.message : String(caught)}`);
+			}
+		})();
+	});
+
+	update();
+	modal.open();
+	window.setTimeout(() => {
+		input.focus();
+		input.select();
+	}, 30);
 }
 
 export function openExtractDialog(ctx: IdeContext, kind: "variable" | "function"): void {

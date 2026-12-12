@@ -2,6 +2,31 @@
 
 All notable changes to CodeBat. The version in `manifest.json` is the version of the plugin; tags match it exactly.
 
+## 0.6.0 — 2026-12-12
+
+Scope-aware rename. A rename now changes only the references that bind to the name, resolved with Python's own `ast` in the running interpreter.
+
+### Added
+
+- Scope resolution for rename: local, parameter, module-level name, function or class definition, and import. A local rename leaves a same-named global, a shadowed nested local, an object attribute, a keyword argument and a string unchanged.
+- Vault-wide import awareness: `from pkg.core import name`, `import pkg.core as name` with `name.LIMIT`, and `import pkg.core` with `pkg.core.name` are updated in the importing files, each line shown before Apply.
+- Rename panel opened with F2 or Shift+F6, from the pane menu, the command palette, and the Outline button. It lists file, line, the line now and the line after, with the count of changes and files. Apply and Cancel; nothing is written until Apply.
+- One-step undo of the whole rename from the pane menu and the command palette.
+- Refusals with a plain reason for `getattr` and friends, `globals()`, `locals()`, `vars()`, code in strings for `exec`/`eval`/`compile`, `**` key unpacking, `from x import *`, built-ins, object attributes, class attributes and methods, imports from outside the vault, and files that do not parse.
+- The rename panel, refusals and notices are complete in English and Spanish, from the interface language; no English fallback.
+
+### Changed
+
+- The rename analyzer is `src/py/rename_analysis.py`, inlined into the kernel at build time and imported directly by the proof script, so the plugin and the tests run the same code.
+- `npm run verify` now also runs the Python fixture proof (`npm run test:rename`); `npm run check` is an alias for it.
+- The parity page moves Scope-aware rename from Partial to Yes: 29 Yes, 12 Partial and 15 Cannot in 56 rows.
+
+### Verification for this version
+
+- `npm run verify` passes: typecheck, 318 unit tests in 29 files, ten Python rename fixtures plus the shipped kernel op, production build.
+- The Python proof compares the exact text after each rename, asserts every changed file still parses, asserts no unrelated line changed, and prints each refusal sentence.
+- The headless Obsidian visual pass was not available in the build environment for this version.
+
 ## 0.5.0 — 2026-12-11
 
 This release closes the five PyCharm gaps a Python user notices in the test runner, find and replace, outline, refactors and notebook cells.

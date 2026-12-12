@@ -25,11 +25,15 @@ import { renderBottom } from "./panels/bottom";
 import {
 	openCannotDialog,
 	openExtractDialog,
-	openRenameDialog,
+	openRenameRefusal,
 	openRunConfigDialog,
+	openScopeRenameDialog,
 	openSearchDialog,
 	openShortcutsDialog,
 } from "./dialogs";
+import { appliedText, noUndoText, uiLanguage, undoneText } from "../ide/locale";
+import { outlineRows } from "../ide/intelligence";
+import type { RenameFile } from "../ide/rename";
 import { discoverTestFiles } from "../ide/testDiscovery";
 import type { RunCallbacks } from "../runtime/PythonRuntime";
 
@@ -77,6 +81,7 @@ export class IdeController implements IdeContext {
 	private readonly ruff = new RuffChecker(() => this.runtime.assets.ruffAssets());
 	private currentStep = 0;
 	private busyWith: string | null = null;
+	private lastRename: { name: string; newName: string; files: Array<{ path: string; before: string; after: string }> } | null = null;
 
 	constructor(
 		private view: CodeBatView,
@@ -986,16 +991,66 @@ export class IdeController implements IdeContext {
 
 	openRename(name?: string): void {
 		const editor = this.editor();
-		const word =
-			name ??
-			(editor && editor.getPosition()
-				? editor.getModel()?.getWordAtPosition(editor.getPosition()!)?.word
-				: undefined);
-		if (!word) {
+		const active = this.active();
+		if (!editor || !active) {
+			this.notify("Open a file first.");
+			return;
+		}
+		if (!/\.pyi?$/.test(active.path)) {
+			openRenameRefusal(this, { code: "not_python", data: {} });
+			return;
+		}
+		let position = editor.getPosition();
+		if (name) {
+			const row = outlineRows(active.text).find((item) => item.label === name);
+			if (row) {
+				const line = active.text.split(/\r?\n/)[row.line - 1] ?? "";
+				const index = line.indexOf(name);
+				editor.setPosition({ lineNumber: row.line, column: index >= 0 ? index + 1 : 1 });
+				position = editor.getPosition();
+			}
+		}
+		if (!position) {
 			this.notify("Put the cursor on a name, or pick one in the outline.");
 			return;
 		}
-		openRenameDialog(this, word);
+		openScopeRenameDialog(this, { line: position.lineNumber, column: position.column });
+	}
+
+	async applyRename(files: readonly RenameFile[], name: string, newName: string): Promise<void> {
+		const activePath = this.active()?.path;
+		for (const file of files) {
+			await this.writeText(file.path, file.after);
+			if (file.path === activePath) this.setEditorText(file.after);
+		}
+		this.lastRename = {
+			name,
+			newName,
+			files: files.map((file) => ({ path: file.path, before: file.before, after: file.after })),
+		};
+		this.notify(appliedText(uiLanguage(), name, newName, files.length));
+		this.onModelChanged();
+	}
+
+	async undoLastRename(): Promise<void> {
+		const language = uiLanguage();
+		const record = this.lastRename;
+		if (!record) {
+			this.notify(noUndoText(language));
+			return;
+		}
+		this.lastRename = null;
+		const activePath = this.active()?.path;
+		for (const file of record.files) {
+			await this.writeText(file.path, file.before);
+			if (file.path === activePath) this.setEditorText(file.before);
+		}
+		this.notify(undoneText(language, record.name));
+		this.onModelChanged();
+	}
+
+	hasRenameUndo(): boolean {
+		return this.lastRename !== null;
 	}
 
 	openExtractVariable(): void {

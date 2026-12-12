@@ -7,7 +7,13 @@
  *
  * Written as a string because it is executed by Pyodide inside the worker.
  */
-export const KERNEL_SOURCE = `
+import RENAME_ANALYSIS_SOURCE from "./rename_analysis.py";
+
+// The rename analyzer is a plain Python file so CPython can import it for the
+// fixture proof; esbuild inlines it as text ahead of the kernel.
+export const KERNEL_SOURCE =
+	RENAME_ANALYSIS_SOURCE +
+	`
 import sys
 import os
 import io
@@ -681,7 +687,17 @@ def _json(value):
     return json.dumps(value, default=str)
 
 
+def _rename_plan(payload):
+    return plan_rename(
+        payload.get("files", []),
+        str(payload.get("path", "")),
+        int(payload.get("line", 0)),
+        int(payload.get("column", 0)),
+    )
+
+
 _OPS = {
+    "rename.plan": _rename_plan,
     "vars.snapshot": _variables_snapshot,
     "vars.table": _frame_table,
     "data.profile": _profile,

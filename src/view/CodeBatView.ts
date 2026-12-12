@@ -562,9 +562,16 @@ export class CodeBatView extends ItemView {
 		);
 		menu.addItem((item) =>
 			item
-				.setTitle("Rename symbol…")
+				.setTitle("Rename symbol… (F2)")
 				.setIcon("pencil")
 				.onClick(() => this.ide?.openRename()),
+		);
+		menu.addItem((item) =>
+			item
+				.setTitle("Undo the last rename")
+				.setIcon("undo-2")
+				.setDisabled(!this.ide?.hasRenameUndo())
+				.onClick(() => void this.ide?.undoLastRename()),
 		);
 		menu.addItem((item) =>
 			item
@@ -666,6 +673,12 @@ export class CodeBatView extends ItemView {
 		});
 		this.editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyF, () => {
 			this.ide?.openSearch();
+		});
+		this.editor.addCommand(monaco.KeyCode.F2, () => {
+			this.ide?.openRename();
+		});
+		this.editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.F6, () => {
+			this.ide?.openRename();
 		});
 
 		this.editor.onMouseDown((event) => {

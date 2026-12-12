@@ -20,7 +20,7 @@ describe("parity rows", () => {
 		expect(byFeature.get("Notebook cells")).toBe("yes");
 		expect(byFeature.get("Test runner")).toBe("yes");
 		expect(byFeature.get("Refactor and search")).toBe("yes");
-		expect(byFeature.get("Scope-aware rename")).toBe("partial");
+		expect(byFeature.get("Scope-aware rename")).toBe("yes");
 		expect(byFeature.get("Debugger")).toBe("yes");
 		expect(byFeature.get("Git")).toBe("partial");
 	});

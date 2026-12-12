@@ -1,6 +1,6 @@
 {
   "name": "codebat",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "A code editor and a real Python runtime inside Obsidian.",
   "main": "main.js",
   "scripts": {
@@ -8,7 +8,9 @@
     "build": "node esbuild.config.mjs --production",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm run test && npm run build"
+    "test:rename": "python3 scripts/verify_rename.py",
+    "verify": "npm run typecheck && npm run test && npm run test:rename && npm run build",
+    "check": "npm run verify"
   },
   "keywords": [
     "obsidian",

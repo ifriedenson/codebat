@@ -1813,6 +1813,38 @@ input.codebat-settings-wide[type="text"] {
 	cursor: pointer;
 }
 
+.codebat-rename-modal { max-width: min(760px, 92vw); }
+.codebat-rename-label { font-size: 12px; color: var(--text-muted); }
+.codebat-rename-heading {
+	margin: 10px 0 2px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--text-normal);
+}
+.codebat-rename-row {
+	display: flex;
+	gap: 8px;
+	padding: 3px 0;
+	border-bottom: 1px solid var(--background-modifier-border-hover);
+}
+.codebat-rename-place {
+	flex: none;
+	min-width: 3.2em;
+	text-align: right;
+	font-size: 11px;
+	color: var(--text-faint);
+}
+.codebat-rename-lines { min-width: 0; flex: 1; }
+.codebat-rename-old, .codebat-rename-new {
+	font-family: var(--font-monospace);
+	font-size: 11px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.codebat-rename-old { color: var(--text-muted); text-decoration: line-through; }
+.codebat-rename-new { color: var(--color-green); }
+.codebat-rename-list { max-height: 46vh; }
+
 @media (max-width: 520px) {
 	.codebat-cell-bar { flex-wrap: wrap; gap: 4px; }
 	.codebat-cell-label { width: 100%; }

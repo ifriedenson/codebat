@@ -6,6 +6,7 @@ import type { Diagnostic } from "../ide/inspections";
 import type { VariableNode } from "../ide/variables";
 import type { RunConfig } from "../ide/runConfigs";
 import type { TextEdit } from "../ide/refactor";
+import type { RenameFile } from "../ide/rename";
 import type { DebugCommand, DebugEvent } from "../ide/debugger";
 import type { GitCommitOptions, GitCommitPreview, GitCommitResult } from "../ide/gitWrite";
 import type { TestRunSummary } from "../ide/testing";
@@ -117,6 +118,9 @@ export interface IdeContext {
 	runTests(target?: string): Promise<void>;
 	refreshTestTree(): Promise<void>;
 	openRename(name?: string): void;
+	applyRename(files: readonly RenameFile[], name: string, newName: string): Promise<void>;
+	undoLastRename(): Promise<void>;
+	hasRenameUndo(): boolean;
 	openExtractVariable(): void;
 	openExtractFunction(): void;
 	debugCurrent(): Promise<void>;

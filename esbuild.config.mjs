@@ -12,7 +12,8 @@ const binaryLoader = {
   ".woff2": "dataurl",
   ".svg": "dataurl",
   ".png": "dataurl",
-  ".gif": "dataurl",
+  	".gif": "dataurl",
+	".py": "text",
 };
 
 /**
@@ -81,6 +82,7 @@ async function buildAuxiliary(entry, outfile) {
     target: "es2020",
     minify: production,
     legalComments: "none",
+    loader: binaryLoader,
     logLevel: "warning",
   });
 }

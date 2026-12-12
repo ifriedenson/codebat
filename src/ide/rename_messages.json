@@ -1,0 +1,100 @@
+{
+  "en": {
+    "panel": {
+      "title": "Rename {name}",
+      "heading": "New name",
+      "note": "Python resolved this name with its own syntax tree. Only the uses bound to it change, and nothing is written until you press Apply.",
+      "changes": "Changes",
+      "apply": "Apply",
+      "cancel": "Cancel",
+      "close": "Close",
+      "refusedTitle": "Rename refused",
+      "loading": "Reading Python files…",
+      "applied": "Renamed {name} to {newName} in {files} {fileWord}.",
+      "undone": "Undid the rename of {name}.",
+      "noUndo": "There is no rename to undo.",
+      "problem_empty": "Enter a new name.",
+      "problem_syntax": "A Python name starts with a letter or _, then letters, digits or _.",
+      "problem_keyword": "That word is a Python keyword.",
+      "problem_same": "The new name is the same as the old name."
+    },
+    "kinds": {
+      "local": "Local variable in {owner}",
+      "parameter": "Parameter of {owner}",
+      "global": "Name in this module",
+      "function": "Function",
+      "class": "Class",
+      "import": "Imported name",
+      "comprehension": "Loop variable in {owner}",
+      "attribute": "Attribute"
+    },
+    "refusals": {
+      "no_name": "Put the cursor on a Python name, then press F2.",
+      "builtin": "{name} is a Python built-in. There is no name in this file to rename.",
+      "unresolved": "Python does not find a name called {name} here. CodeBat does not guess.",
+      "syntax_error": "{path} has a syntax error on line {line}. Python cannot read it, so CodeBat will not rename.",
+      "star_import": "{path} uses `from {module} import *`. CodeBat cannot tell which names it defines, so it refuses.",
+      "class_scope": "{name} is a class attribute of {owner}. CodeBat cannot see every `self.{name}` or `{owner}.{name}` use, so it refuses.",
+      "attribute": "{name} is an attribute of an object, not a name this file binds. CodeBat refuses rather than miss `{name}` uses on other objects.",
+      "dynamic_getattr": "{name} is also passed to getattr() as a string in {path}. A rename would miss that use.",
+      "dynamic_names": "The code reads names with globals(), locals() or vars() in {path}. CodeBat cannot be sure which uses change.",
+      "dynamic_code": "{name} appears in text that Python runs as code in {path}. CodeBat does not rewrite code inside strings.",
+      "dynamic_kwargs": "{name} is used as a string key in a ** unpacking in {path}. A rename would miss it.",
+      "external_import": "{name} comes from {module}, which is not a Python file in this vault. Renaming it here would break the import.",
+      "missing_file": "CodeBat could not read the file. Save it and try again.",
+      "too_large": "This vault has more Python code than CodeBat can analyse at once. Close some Python files and try again.",
+      "not_python": "Scope-aware rename works in Python files.",
+      "python_off": "Scope-aware rename uses Python's own parser. Set up the Python runtime first.",
+      "refused_unknown": "CodeBat refused this rename: {code}."
+    }
+  },
+  "es": {
+    "panel": {
+      "title": "Renombrar {name}",
+      "heading": "Nombre nuevo",
+      "note": "Python ha resuelto este nombre con su propio árbol de sintaxis. Solo cambian los usos ligados a él, y no se escribe nada hasta que pulses Aplicar.",
+      "changes": "Cambios",
+      "apply": "Aplicar",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "refusedTitle": "Renombrado rechazado",
+      "loading": "Leyendo archivos de Python…",
+      "applied": "Se renombró {name} a {newName} en {files} {fileWord}.",
+      "undone": "Se deshizo el renombrado de {name}.",
+      "noUndo": "No hay ningún renombrado que deshacer.",
+      "problem_empty": "Escribe un nombre nuevo.",
+      "problem_syntax": "Un nombre de Python empieza por letra o _, y sigue con letras, dígitos o _.",
+      "problem_keyword": "Esa palabra es una palabra reservada de Python.",
+      "problem_same": "El nombre nuevo es igual que el actual."
+    },
+    "kinds": {
+      "local": "Variable local de {owner}",
+      "parameter": "Parámetro de {owner}",
+      "global": "Nombre de este módulo",
+      "function": "Función",
+      "class": "Clase",
+      "import": "Nombre importado",
+      "comprehension": "Variable de bucle de {owner}",
+      "attribute": "Atributo"
+    },
+    "refusals": {
+      "no_name": "Pon el cursor sobre un nombre de Python y pulsa F2.",
+      "builtin": "{name} es una función incorporada de Python. No hay ningún nombre que renombrar en este archivo.",
+      "unresolved": "Python no encuentra ningún nombre llamado {name} aquí. CodeBat no adivina.",
+      "syntax_error": "{path} tiene un error de sintaxis en la línea {line}. Python no puede leerlo, así que CodeBat no renombra.",
+      "star_import": "{path} usa `from {module} import *`. CodeBat no sabe qué nombres define, así que se niega.",
+      "class_scope": "{name} es un atributo de la clase {owner}. CodeBat no ve todos los usos `self.{name}` o `{owner}.{name}`, así que se niega.",
+      "attribute": "{name} es un atributo de un objeto, no un nombre que este archivo defina. CodeBat se niega antes que perder usos de `{name}` en otros objetos.",
+      "dynamic_getattr": "{name} también se pasa a getattr() como texto en {path}. Un renombrado perdería ese uso.",
+      "dynamic_names": "El código lee nombres con globals(), locals() o vars() en {path}. CodeBat no puede asegurar qué usos cambian.",
+      "dynamic_code": "{name} aparece en texto que Python ejecuta como código en {path}. CodeBat no reescribe código dentro de textos.",
+      "dynamic_kwargs": "{name} se usa como clave de texto en un desempaquetado ** en {path}. Un renombrado la perdería.",
+      "external_import": "{name} viene de {module}, que no es un archivo Python de esta bóveda. Renombrarlo aquí rompería la importación.",
+      "missing_file": "CodeBat no pudo leer el archivo. Guárdalo e inténtalo otra vez.",
+      "too_large": "Esta bóveda tiene más código Python del que CodeBat puede analizar de una vez. Cierra algunos archivos Python e inténtalo otra vez.",
+      "not_python": "El renombrado con ámbitos funciona en archivos Python.",
+      "python_off": "El renombrado con ámbitos usa el analizador de Python. Prepara el entorno de Python primero.",
+      "refused_unknown": "CodeBat se negó a este renombrado: {code}."
+    }
+  }
+}
